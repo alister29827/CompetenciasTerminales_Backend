@@ -1,0 +1,2 @@
+from .competencias_model import Competencia
+from .criterios_desempeno_model import CriterioDesempeno
