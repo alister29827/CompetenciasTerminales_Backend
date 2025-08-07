@@ -1,8 +1,10 @@
+import sys
+import os
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 from features.alumnos.alumnos_router import alumnos_router
-from features.cursos.cursos_router import cursos_router
+from features.competencias.competencias_router import competencias_router
 
 
 
@@ -129,6 +131,7 @@ def favicon():
 
 # Rutas del API
 app.include_router(alumnos_router, prefix="/api/alumnos", tags=["Alumnos"])
+app.include_router(competencias_router, prefix="/api/competencias", tags=["Competencias"])
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True, reload_excludes=["db/*"])
