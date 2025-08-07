@@ -10,6 +10,8 @@ class Competencia(Base):
     nombre = Column(String(100), index=True, nullable=False)
     tipo = Column(String(25), index=True, nullable=False)
     descripcion = Column(String(255))
+    documento_pdf = Column(String(255), nullable=True)  # Ruta o nombre del PDF
+    nota = Column(String(20), nullable=True)  # Puedes cambiar a Float si lo prefieres
     
     # Relación uno a muchos con Criterios de Desempeño
     criterios_desempeno = relationship("CriterioDesempeno", back_populates="competencia")

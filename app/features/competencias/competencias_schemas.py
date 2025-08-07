@@ -12,6 +12,8 @@ class CompetenciaBase(BaseModel):
         description="Tipo de competencia: 'Competencia Especifica' o 'Competencia Generica'"
     )
     descripcion: Optional[str] = None
+    documento_pdf: Optional[str] = None  # Ruta o nombre del PDF
+    nota: Optional[str] = None  # Puedes cambiar a float si lo prefieres
 
 class CompetenciaCreate(CompetenciaBase):
     nombre: str
@@ -23,6 +25,8 @@ class CompetenciaResponse(BaseModel):
     nombre: str
     tipo: str
     descripcion: Optional[str]
+    documento_pdf: Optional[str] = None
+    nota: Optional[str] = None
     criterios_desempeno: List['CriterioDesempenoResponse'] = [] # Relación uno a muchos
 
     class Config:
