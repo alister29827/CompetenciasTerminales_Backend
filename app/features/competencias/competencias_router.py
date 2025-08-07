@@ -16,7 +16,6 @@ from .competencias_service import (
     get_competencia_pdf as svc_get_competencia_pdf
 )
 
-
 competencias_router = APIRouter()
 
 
