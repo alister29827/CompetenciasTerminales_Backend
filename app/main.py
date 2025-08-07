@@ -1,12 +1,19 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
-from features.alumnos.alumnos_router import alumnos_router
-from features.cursos.cursos_router import cursos_router
+from app.features.cursos.cursos_router import cursos_router
+from app.features.clases.clases_router import clases_router
+from app.models.base import Base
+from app.db.session import engine
 
 
 
 import uvicorn 
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="Backend Competencias terminales",
@@ -128,7 +135,11 @@ def favicon():
     return FileResponse("static/favicon.ico")   
 
 # Rutas del API
-app.include_router(alumnos_router, prefix="/api/alumnos", tags=["Alumnos"])
+
+
+# Rutas del API
+app.include_router(cursos_router, prefix="/api", tags=["Cursos"])
+app.include_router(clases_router, prefix="/api", tags=["Clases"])
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True, reload_excludes=["db/*"])
