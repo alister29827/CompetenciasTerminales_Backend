@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, ForeignKey
 from sqlalchemy.orm import relationship
-from db.session import Base # Importamos la clase Base desde session.py
+from app.db.session import Base # Importamos la clase Base desde session.py
 
 class CriterioDesempeno(Base):
     __tablename__ = "criterios_desempeno"

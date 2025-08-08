@@ -2,7 +2,7 @@ import os
 from fastapi import HTTPException, UploadFile
 from sqlalchemy.orm import Session
 from fastapi.responses import FileResponse
-from models import Competencia as CompetenciasModel
+from app.models import Competencia as CompetenciasModel
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "static", "competencias")
 os.makedirs(STATIC_DIR, exist_ok=True)

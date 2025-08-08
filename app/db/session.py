@@ -1,7 +1,7 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.ext.declarative import declarative_base
-from core.config import settings
+from app.core.config import settings
 
 # La URL de la base de datos ahora viene directamente del objeto de configuración.
 DATABASE_URL = settings.DATABASE_URL
