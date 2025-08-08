@@ -22,10 +22,24 @@ class CursoBase(BaseModel):
     nombre: str
     sede: str
 
+
+# Permitir asociar competencias al crear el curso
+
 class CursoCreate(CursoBase):
-    pass
+    competencias_list: Optional[List[int]] = None
+
+
+# Esquema para Competencia (simplificado)
+class CompetenciaResponse(BaseModel):
+    id_competencia: int
+    codigo: str
+    nombre: str
+    tipo: str
+    class Config:
+        orm_mode = True
 
 class CursoResponse(CursoBase):
     id_curso: int
+    competencias: list[CompetenciaResponse] = []
     class Config:
         orm_mode = True

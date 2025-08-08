@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String
 from sqlalchemy.orm import relationship
-from app.db.session import Base # Importamos la clase Base desde session.py
+from app.models.base import Base
 
 class Competencia(Base):
     __tablename__ = "competencias"
@@ -13,5 +13,5 @@ class Competencia(Base):
     documento_pdf = Column(String(255), nullable=True)  # Ruta o nombre del PDF
     nota = Column(String(20), nullable=True)  # Puedes cambiar a Float si lo prefieres
     
-    # Relación uno a muchos con Criterios de Desempeño
-    criterios_desempeno = relationship("CriterioDesempeno", back_populates="competencia")
+    # Relación uno a muchos con Criterios de Desempeño (comentada para evitar error de importación)
+    # criterios_desempeno = relationship("CriterioDesempeno", back_populates="competencia")
