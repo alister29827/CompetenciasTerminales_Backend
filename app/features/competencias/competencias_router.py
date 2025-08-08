@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from typing import List
 import os
 from fastapi.responses import FileResponse
-from db.session import get_db
+from app.db.session import get_db
 from .competencias_schemas import CompetenciaResponse, CompetenciaCreate
 from .competencias_service import (
     get_competencias as svc_get_competencias,

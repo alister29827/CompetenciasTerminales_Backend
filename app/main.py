@@ -3,8 +3,8 @@ import os
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
-from features.alumnos.alumnos_router import alumnos_router
-from features.competencias.competencias_router import competencias_router
+from app.features.alumnos.alumnos_router import alumnos_router
+from app.features.competencias.competencias_router import competencias_router
 
 
 

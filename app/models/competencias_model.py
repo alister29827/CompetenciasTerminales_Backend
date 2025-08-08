@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String
 from sqlalchemy.orm import relationship
-from db.session import Base # Importamos la clase Base desde session.py
+from app.db.session import Base # Importamos la clase Base desde session.py
 
 class Competencia(Base):
     __tablename__ = "competencias"
