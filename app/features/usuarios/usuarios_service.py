@@ -113,7 +113,7 @@ def update_usuario(usuario_id: int, usuario_data, db: Session):
 	usuario.codigo_docente = usuario_data.codigo_docente
 	db.commit()
 	db.refresh(usuario)
-
+	
 	# Actualizar roles: eliminar los actuales y agregar los nuevos
 	from app.models.usuario_roles_model import UsuarioRol
 	db.query(UsuarioRol).filter(UsuarioRol.fk_usuario == usuario_id).delete()
