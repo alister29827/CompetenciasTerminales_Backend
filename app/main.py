@@ -9,6 +9,7 @@ from app.models.base import Base
 from app.db.session import engine
 from app.features.alumnos.alumnos_router import alumnos_router
 from app.features.competencias.competencias_router import competencias_router
+from app.features.usuarios.usuarios_router import usuarios_router, roles_router
 
 import uvicorn 
 
@@ -134,10 +135,13 @@ def favicon():
 
 # Rutas del API
 
+
 app.include_router(cursos_router, prefix="/api", tags=["Cursos"])
 app.include_router(clases_router, prefix="/api", tags=["Clases"])
 app.include_router(alumnos_router, prefix="/api/alumnos", tags=["Alumnos"])
 app.include_router(competencias_router, prefix="/api/competencias", tags=["Competencias"])
+app.include_router(usuarios_router, prefix="/api", tags=["Usuarios"])
+app.include_router(roles_router, prefix="/api", tags=["Roles"])
 
 
 if __name__ == "__main__":
