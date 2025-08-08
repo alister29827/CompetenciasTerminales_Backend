@@ -6,14 +6,9 @@ from app.features.clases.clases_router import clases_router
 from app.models.base import Base
 from app.db.session import engine
 
-
-
 import uvicorn 
 import sys
 import os
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-
-Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="Backend Competencias terminales",
@@ -133,8 +128,6 @@ def read_root():
 @app.get("/favicon.ico", response_class=FileResponse, include_in_schema=False)
 def favicon():
     return FileResponse("static/favicon.ico")   
-
-# Rutas del API
 
 
 # Rutas del API
