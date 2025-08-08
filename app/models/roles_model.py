@@ -1,5 +1,6 @@
+
 from sqlalchemy import Column, Integer, String
-from app.db.session import Base
+from app.models.base import Base
 
 class Rol(Base):
     __tablename__ = "roles"

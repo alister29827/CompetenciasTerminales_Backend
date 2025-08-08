@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String
+from sqlalchemy import Column, Integer, String, ForeignKey
 from app.models.base import Base
 
 class Usuario(Base):
@@ -8,3 +8,4 @@ class Usuario(Base):
     nombre_usuario = Column(String(100))
     contraseña_hash = Column(String(255))
     email = Column(String(100))
+    codigo_docente = Column(Integer)
