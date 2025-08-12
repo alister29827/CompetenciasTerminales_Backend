@@ -1,12 +1,20 @@
-
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
-
 from . import cursos_service, cursos_schemas
 from app.db.session import get_db
 
 router = APIRouter(prefix="/cursos", tags=["Cursos"])
+
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from typing import List
+from . import cursos_service, cursos_schemas
+from app.db.session import get_db
+
+router = APIRouter(prefix="/cursos", tags=["Cursos"])
+
 
 @router.post("/", response_model=cursos_schemas.CursoResponse)
 def crear_curso(curso: cursos_schemas.CursoCreate, db: Session = Depends(get_db)):
@@ -35,23 +43,15 @@ def listar_competencias_de_curso(id_curso: int, db: Session = Depends(get_db)):
     return JSONResponse(content=resultado)
 
 
-# Endpoint para asociar una competencia a un curso (debe estar antes de exportar el router)
-@router.post("/{id_curso}/competencias/{id_competencia}")
-def asociar_competencia_a_curso(id_curso: int, id_competencia: int, db: Session = Depends(get_db)):
-    resultado = cursos_service.asociar_competencia_a_curso(db, id_curso, id_competencia)
-    if resultado is None:
-        raise HTTPException(status_code=404, detail="Curso o competencia no encontrada")
-    if resultado == "exists":
-        raise HTTPException(status_code=409, detail="La relación ya existe")
-    return {"message": "Competencia asociada al curso correctamente", "id": resultado.id}
 
-# Nuevo endpoint para eliminar la relación curso-competencia
-@router.delete("/{id_curso}/competencias/{id_competencia}")
-def eliminar_competencia_de_curso(id_curso: int, id_competencia: int, db: Session = Depends(get_db)):
-    eliminado = cursos_service.eliminar_competencia_de_curso(db, id_curso, id_competencia)
-    if not eliminado:
-        raise HTTPException(status_code=404, detail="Relación no encontrada")
-    return {"message": "Relación eliminada correctamente"}
+
+# Nuevo endpoint para eliminar todas las relaciones de competencias de un curso
+@router.delete("/{id_curso}/competencias")
+def eliminar_todas_competencias_de_curso(id_curso: int, db: Session = Depends(get_db)):
+    eliminadas = cursos_service.eliminar_todas_competencias_de_curso(db, id_curso)
+    if eliminadas == 0:
+        raise HTTPException(status_code=404, detail="No se encontraron relaciones para eliminar")
+    return {"message": f"{eliminadas} relaciones eliminadas correctamente"}
 
 
 # Endpoint para actualizar competencias de un curso

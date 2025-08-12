@@ -1,3 +1,4 @@
+
 from sqlalchemy.orm import Session
 from app.models.curso_model import Curso
 from app.models.curso_competencia_model import CursoCompetencia
@@ -20,20 +21,12 @@ def asociar_competencia_a_curso(db: Session, id_curso: int, id_competencia: int)
     db.refresh(relacion)
     return relacion
 
-# Servicio para eliminar la relación curso-competencia
-def eliminar_competencia_de_curso(db: Session, id_curso: int, id_competencia: int):
-    relacion = db.query(CursoCompetencia).filter_by(fk_curso=id_curso, fk_competencia=id_competencia).first()
-    print(f"Buscando relacion: fk_curso={id_curso}, fk_competencia={id_competencia}")
-    print(f"Relacion encontrada: {relacion}")
-    if not relacion:
-        print("No se encontró la relación para eliminar.")
-        return False
-    db.delete(relacion)
+
+# Eliminar todas las relaciones de competencias de un curso por id_curso
+def eliminar_todas_competencias_de_curso(db: Session, id_curso: int):
+    eliminadas = db.query(CursoCompetencia).filter_by(fk_curso=id_curso).delete()
     db.commit()
-    print("Relación eliminada correctamente.")
-    return True
-
-
+    return eliminadas
 
 
 def crear_curso(db: Session, curso_data: CursoCreate):
