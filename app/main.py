@@ -3,6 +3,7 @@ import os
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
+
 from app.features.cursos.cursos_router import cursos_router
 from app.features.clases.clases_router import clases_router
 from app.models.base import Base
@@ -10,6 +11,7 @@ from app.db.session import engine
 from app.features.alumnos.alumnos_router import alumnos_router
 from app.features.competencias.competencias_router import competencias_router
 from app.features.usuarios.usuarios_router import usuarios_router, roles_router
+from app.features.auth.auth_router import auth_router
 
 import uvicorn 
 
@@ -136,6 +138,8 @@ def favicon():
 # Rutas del API
 
 
+
+app.include_router(auth_router, prefix="/api/auth", tags=["Auth"])
 app.include_router(cursos_router, prefix="/api", tags=["Cursos"])
 app.include_router(clases_router, prefix="/api", tags=["Clases"])
 app.include_router(alumnos_router, prefix="/api/alumnos", tags=["Alumnos"])

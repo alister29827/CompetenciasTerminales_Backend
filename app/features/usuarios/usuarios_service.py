@@ -71,10 +71,12 @@ def create_usuario(usuario_data, db: Session):
 	if len(roles) != len(usuario_data.roles_id):
 		raise HTTPException(status_code=404, detail="Uno o más roles no existen")
 
+	from app.features.auth.auth_service import get_password_hash
+	hashed_password = get_password_hash(usuario_data.contraseña_hash)
 	nuevo_usuario = Usuario(
 		nombre=usuario_data.nombre,
 		nombre_usuario=usuario_data.nombre_usuario,
-		contraseña_hash=usuario_data.contraseña_hash,
+		contraseña_hash=hashed_password,
 		email=usuario_data.email,
 		codigo_docente=usuario_data.codigo_docente
 	)
