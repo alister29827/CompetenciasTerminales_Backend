@@ -19,10 +19,24 @@ def get_password_hash(password):
 def authenticate_user(db: Session, codigo_docente: int, contraseña: str):
 	user = db.query(Usuario).filter(Usuario.codigo_docente == codigo_docente).first()
 	if not user:
-		return False
+		return None, None
 	if not verify_password(contraseña, user.contraseña_hash):
-		return False
-	return user
+		return None, None
+	# Obtener roles del usuario
+	from app.models.usuario_roles_model import UsuarioRol
+	from app.models.roles_model import Rol
+	roles = db.query(UsuarioRol).filter(UsuarioRol.fk_usuario == user.id_usuario).all()
+	roles_id = [r.fk_rol for r in roles]
+	roles_nombres = db.query(Rol).filter(Rol.id_rol.in_(roles_id)).all()
+	roles_nombres = [r.nombre_rol for r in roles_nombres]
+	# Validar si es Profesor o Supervisor
+	if "Profesor" in roles_nombres:
+		rol = "Profesor"
+	elif "Supervisor" in roles_nombres:
+		rol = "Supervisor"
+	else:
+		rol = None
+	return user, rol
 
 def create_access_token(data: dict, expires_delta: timedelta | None = None):
 	to_encode = data.copy()
