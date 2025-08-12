@@ -1,4 +1,7 @@
-fastapi==0.104.1
-sqlalchemy==2.0.23
-pydantic==2.5.0
-uvicorn[standard]==0.29.0
+fastapi
+sqlalchemy
+pydantic[email]  
+pydantic-settings
+psycopg2-binary
+python-multipart
+uvicorn[standard]
