@@ -1,0 +1,39 @@
+from fastapi import APIRouter
+from app.features.inscripciones.inscripciones_schemas import InscripcionCreate
+from app.features.inscripciones.inscripciones_service import crear_inscripcion
+from app.models.alumno_model import Alumno
+from app.models.clases_model import Clase
+from app.models.inscripcion_model import Inscripcion
+from app.db.session import SessionLocal
+
+router = APIRouter(prefix="/inscripciones", tags=["Inscripciones"])
+
+
+@router.get("/poblar-automatico")
+def poblar_inscripciones_automatico():
+    db = SessionLocal()
+    alumnos = db.query(Alumno).all()
+    clases = db.query(Clase).all()
+    resultado = []
+    for alumno in alumnos:
+        cursos_inscritos = set()
+        for clase in clases:
+            if clase.fk_curso not in cursos_inscritos:
+                # Verifica si ya existe la inscripción
+                existe = db.query(Inscripcion).filter_by(fk_alumno=alumno.id_alumno, fk_clase=clase.id_clase).first()
+                if not existe:
+                    insc = Inscripcion(fk_alumno=alumno.id_alumno, fk_clase=clase.id_clase)
+                    db.add(insc)
+                    db.commit()
+                    db.refresh(insc)
+                    resultado.append({
+                        "alumno": alumno.nombres,
+                        "clase": clase.nrc,
+                        "curso": clase.fk_curso
+                    })
+                cursos_inscritos.add(clase.fk_curso)
+    db.close()
+    return {"inscripciones_realizadas": resultado}
+@router.post("/")
+def registrar_inscripcion(inscripcion: InscripcionCreate):
+    return crear_inscripcion(inscripcion.fk_alumno, inscripcion.fk_clase)

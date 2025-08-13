@@ -1,4 +1,3 @@
-
 # Importaciones de la librería estándar de Python
 import os
 import sys
@@ -15,12 +14,17 @@ from app.models.base import Base
 
 # Modelos (necesarios para la creación de tablas y la carga de datos inicial)
 from app.models import curso_model, competencias_model, curso_competencia_model
+from app.models.criterios_desempeno_model import CriterioDesempeno  # Asegura que este modelo esté registrado
 
 # Routers de las características (features) de tu API
 from app.features.cursos.cursos_router import cursos_router
 from app.features.clases.clases_router import clases_router
 from app.features.alumnos.alumnos_router import alumnos_router
 from app.features.competencias.competencias_router import competencias_router
+from app.features.inscripciones.inscripciones_router import router as inscripciones_router
+from app.features.evaluaciones.evaluaciones_router import router as evaluaciones_router
+from app.features.rubricas.rubricas_router import router as rubricas_router
+from app.features.resultados_evaluacion.resultados_evaluacion_router import router as resultados_evaluacion_router
 
 
 # --- 2. Funciones de Configuración de la Base de Datos ---
@@ -120,6 +124,10 @@ app.include_router(cursos_router, prefix="/api", tags=["Cursos"])
 app.include_router(clases_router, prefix="/api", tags=["Clases"])
 app.include_router(alumnos_router, prefix="/api/alumnos", tags=["Alumnos"])
 app.include_router(competencias_router, prefix="/api/competencias", tags=["Competencias"])
+app.include_router(inscripciones_router, prefix="/api/inscripciones", tags=["Inscripciones"])
+app.include_router(evaluaciones_router, prefix="/api/evaluaciones", tags=["Evaluaciones"])
+app.include_router(rubricas_router, prefix="/api/rubricas", tags=["Rúbricas"])
+app.include_router(resultados_evaluacion_router, prefix="/api/resultados_evaluacion", tags=["Resultados Evaluación"])
 
 
 # --- 7. Endpoints de la Raíz y Estáticos ---
