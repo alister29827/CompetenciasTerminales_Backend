@@ -9,6 +9,11 @@ class ClaseBase(BaseModel):
 class ClaseCreate(ClaseBase):
     pass
 
+class ClaseUpdate(BaseModel):
+    nrc: str | None = None
+    fk_curso: int | None = None
+    fk_docente: int | None = None
+
 class ClaseEnrichedResponse(BaseModel):
     id_clase: int
     nrc: str

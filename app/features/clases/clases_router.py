@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.db.session import get_db
 from . import clases_service
-from .clases_schemas import ClaseCreate, ClaseEnrichedResponse
+from .clases_schemas import ClaseCreate, ClaseEnrichedResponse, ClaseUpdate
 from typing import List
 
 clases_router = APIRouter()
@@ -23,6 +23,28 @@ def crear_clase(clase: ClaseCreate, db: Session = Depends(get_db)):
         'fk_docente': nueva_clase.fk_docente
     }
 
-@clases_router.get("/clases/", response_model=List[ClaseEnrichedResponse])
-def listar_clases(db: Session = Depends(get_db)):
-    return clases_service.listar_clases_enriched(db)
+
+@clases_router.put("/clases/{id_clase}", response_model=ClaseEnrichedResponse)
+def actualizar_clase(id_clase: int, clase: ClaseUpdate, db: Session = Depends(get_db)):
+    clase_actualizada = clases_service.update_clase(db, id_clase, clase)
+    if not clase_actualizada:
+        raise HTTPException(status_code=404, detail="Clase no encontrada")
+    curso = db.query(clases_service.Curso).filter_by(id_curso=clase_actualizada.fk_curso).first()
+    docente = db.query(clases_service.Usuario).filter_by(id_usuario=clase_actualizada.fk_docente).first()
+    return {
+        'id_clase': clase_actualizada.id_clase,
+        'nrc': clase_actualizada.nrc,
+        'nombre_curso': curso.nombre if curso else '',
+        'sede': curso.sede if curso else '',
+        'nombre_docente': docente.nombre if docente else '',
+        'fk_curso': clase_actualizada.fk_curso,
+        'fk_docente': clase_actualizada.fk_docente
+    }
+
+
+@clases_router.delete("/clases/{id_clase}", status_code=204)
+def eliminar_clase(id_clase: int, db: Session = Depends(get_db)):
+    eliminado = clases_service.eliminar_clase(db, id_clase)
+    if not eliminado:
+        raise HTTPException(status_code=404, detail="Clase no encontrada")
+    return None

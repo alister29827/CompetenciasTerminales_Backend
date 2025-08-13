@@ -1,6 +1,27 @@
 from sqlalchemy.orm import Session
 from app.models.clases_model import Clase
-from .clases_schemas import ClaseCreate
+from .clases_schemas import ClaseCreate, ClaseUpdate
+
+def eliminar_clase(db: Session, id_clase: int):
+    clase = db.query(Clase).filter(Clase.id_clase == id_clase).first()
+    if not clase:
+        return False
+    db.delete(clase)
+    db.commit()
+    return True
+def update_clase(db: Session, id_clase: int, clase_update: ClaseUpdate):
+    clase = db.query(Clase).filter(Clase.id_clase == id_clase).first()
+    if not clase:
+        return None
+    if clase_update.nrc is not None:
+        clase.nrc = clase_update.nrc
+    if clase_update.fk_curso is not None:
+        clase.fk_curso = clase_update.fk_curso
+    if clase_update.fk_docente is not None:
+        clase.fk_docente = clase_update.fk_docente
+    db.commit()
+    db.refresh(clase)
+    return clase
 
 def crear_clase(db: Session, clase_data: ClaseCreate):
     nueva_clase = Clase(
