@@ -21,10 +21,10 @@ from app.features.cursos.cursos_router import cursos_router
 from app.features.clases.clases_router import clases_router
 from app.features.alumnos.alumnos_router import alumnos_router
 from app.features.competencias.competencias_router import competencias_router
-from app.features.inscripciones.inscripciones_router import router as inscripciones_router
-from app.features.evaluaciones.evaluaciones_router import router as evaluaciones_router
-from app.features.rubricas.rubricas_router import router as rubricas_router
-from app.features.resultados_evaluacion.resultados_evaluacion_router import router as resultados_evaluacion_router
+from app.features.inscripciones.inscripciones_router import inscripciones_router
+from app.features.evaluaciones.evaluaciones_router import evaluaciones_router
+from app.features.rubricas.rubricas_router import rubricas_router
+from app.features.resultados_evaluacion.resultados_evaluacion_router import resultados_evaluacion_router
 
 
 # --- 2. Funciones de Configuración de la Base de Datos ---

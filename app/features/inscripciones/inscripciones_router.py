@@ -6,10 +6,10 @@ from app.models.clases_model import Clase
 from app.models.inscripcion_model import Inscripcion
 from app.db.session import SessionLocal
 
-router = APIRouter(prefix="/inscripciones", tags=["Inscripciones"])
+inscripciones_router = APIRouter(prefix="/inscripciones", tags=["Inscripciones"])
 
 
-@router.get("/poblar-automatico")
+@inscripciones_router.get("/poblar-automatico")
 def poblar_inscripciones_automatico():
     db = SessionLocal()
     alumnos = db.query(Alumno).all()
@@ -34,6 +34,7 @@ def poblar_inscripciones_automatico():
                 cursos_inscritos.add(clase.fk_curso)
     db.close()
     return {"inscripciones_realizadas": resultado}
-@router.post("/")
+    
+@inscripciones_router.post("/")
 def registrar_inscripcion(inscripcion: InscripcionCreate):
     return crear_inscripcion(inscripcion.fk_alumno, inscripcion.fk_clase)

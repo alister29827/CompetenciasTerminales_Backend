@@ -4,20 +4,20 @@ from app.features.evaluaciones.evaluaciones_service import crear_evaluacion
 from app.models.evaluaciones_model import Evaluacion
 from app.db.session import SessionLocal
 
-router = APIRouter(prefix="/evaluaciones", tags=["Evaluaciones"])
+evaluaciones_router = APIRouter(prefix="/evaluaciones", tags=["Evaluaciones"])
 
-@router.post("/", response_model=EvaluacionOut)
+@evaluaciones_router.post("/", response_model=EvaluacionOut)
 def registrar_evaluacion(evaluacion: EvaluacionCreate):
     return crear_evaluacion(evaluacion)
 
-@router.get("/", response_model=list[EvaluacionOut])
+@evaluaciones_router.get("/", response_model=list[EvaluacionOut])
 def listar_evaluaciones():
     db = SessionLocal()
     evaluaciones = db.query(Evaluacion).all()
     db.close()
     return evaluaciones
 
-@router.put("/{id_evaluacion}", response_model=EvaluacionOut)
+@evaluaciones_router.put("/{id_evaluacion}", response_model=EvaluacionOut)
 def actualizar_evaluacion(id_evaluacion: int, evaluacion: EvaluacionCreate):
     db = SessionLocal()
     evaluacion_db = db.query(Evaluacion).filter(Evaluacion.id_evaluacion == id_evaluacion).first()
@@ -31,7 +31,7 @@ def actualizar_evaluacion(id_evaluacion: int, evaluacion: EvaluacionCreate):
     db.close()
     return evaluacion_db
 
-@router.delete("/{id_evaluacion}")
+@evaluaciones_router.delete("/{id_evaluacion}")
 def eliminar_evaluacion(id_evaluacion: int):
     db = SessionLocal()
     evaluacion = db.query(Evaluacion).filter(Evaluacion.id_evaluacion == id_evaluacion).first()
