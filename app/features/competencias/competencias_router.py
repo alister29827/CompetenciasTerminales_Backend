@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from typing import List
 import os
 
-from app.auth.decorators import require_role
+from app.features.auth.decorators import require_role
 
 from fastapi.responses import FileResponse
 from app.db.session import get_db
