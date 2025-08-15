@@ -1,7 +1,9 @@
 fastapi
 sqlalchemy
-pydantic[email]  
+pydantic[email]
 pydantic-settings
 psycopg2-binary
 python-multipart
 uvicorn[standard]
+python-jose
+passlib[bcrypt]
