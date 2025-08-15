@@ -44,13 +44,6 @@ def delete_competencia(competencia_id: int, db: Session = Depends(get_db)):
     svc_delete_competencia(competencia_id, db)
     return
 
-@competencias_router.post("/competencias/{competencia_id}/upload_pdf", response_model=CompetenciaResponse)
-def upload_competencia_pdf(competencia_id: int, file: UploadFile = File(...), db: Session = Depends(get_db)):
-    return svc_upload_competencia_pdf(competencia_id, file, db)
-
-@competencias_router.get("/competencias/{competencia_id}/pdf")
-def get_competencia_pdf(competencia_id: int, db: Session = Depends(get_db)):
-    return svc_get_competencia_pdf(competencia_id, db)
 
 @competencias_router.post("/competencias/{competencia_id}/upload_pdf", response_model=CompetenciaResponse)
 def upload_competencia_pdf(competencia_id: int, file: UploadFile = File(...), db: Session = Depends(get_db)):

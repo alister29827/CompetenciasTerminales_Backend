@@ -26,6 +26,14 @@ def create_competencia(competencia_data, db: Session):
     db.add(nueva_competencia)
     db.commit()
     db.refresh(nueva_competencia)
+    # Asociar a todos los cursos existentes automáticamente
+    from app.models.curso_model import Curso
+    from app.models.curso_competencia_model import CursoCompetencia
+    cursos = db.query(Curso).all()
+    for curso in cursos:
+        relacion = CursoCompetencia(fk_curso=curso.id_curso, fk_competencia=nueva_competencia.id_competencia)
+        db.add(relacion)
+    db.commit()
     return nueva_competencia
 
 def update_competencia(competencia_id: int, competencia_data, db: Session):
