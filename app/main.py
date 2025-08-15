@@ -9,12 +9,9 @@ from fastapi.responses import HTMLResponse, FileResponse
 
 # Importaciones locales de tu aplicación
 # Base de datos
-from app.db.session import engine, SessionLocal
+from app.db.session import engine
 from app.models.base import Base
 
-# Modelos (necesarios para la creación de tablas y la carga de datos inicial)
-from app.models import curso_model, competencias_model, curso_competencia_model
-from app.models.criterios_desempeno_model import CriterioDesempeno  # Asegura que este modelo esté registrado
 
 # Routers de las características (features) de tu API
 from app.features.cursos.cursos_router import cursos_router
