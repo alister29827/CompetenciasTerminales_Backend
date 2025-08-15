@@ -1,121 +1,156 @@
 import os
+import json
 from fastapi import HTTPException, UploadFile
 from sqlalchemy.orm import Session
 from fastapi.responses import FileResponse
 from app.models import Competencia as CompetenciasModel
 from app.models.criterios_desempeno_model import CriterioDesempeno
 
+# --- CONFIGURACIÓN DE DIRECTORIO ESTÁTICO ---
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "static", "competencias")
 os.makedirs(STATIC_DIR, exist_ok=True)
 
+
+# --- FUNCIÓN AUXILIAR PARA PROCESAR CRITERIOS ---
+def _parse_criterios(criterios_data: str | None) -> list[str]:
+    """Convierte un string (JSON o separado por comas) a una lista de nombres de criterios."""
+    if not criterios_data:
+        return []
+    try:
+        criterios_list = json.loads(criterios_data)
+        if isinstance(criterios_list, list):
+            return [str(item).strip() for item in criterios_list if str(item).strip()]
+        raise ValueError("El JSON no es una lista.")
+    except (json.JSONDecodeError, ValueError):
+        return [c.strip() for c in criterios_data.split(",") if c.strip()]
+
+
+# --- OPERACIONES CRUD ---
 def get_competencias(db: Session):
+    """Obtiene todas las competencias."""
     return db.query(CompetenciasModel).all()
 
+
 def get_competencia(competencia_id: int, db: Session):
+    """Obtiene una competencia por su ID."""
     competencia = db.query(CompetenciasModel).filter(CompetenciasModel.id_competencia == competencia_id).first()
     if not competencia:
         raise HTTPException(status_code=404, detail="Competencia no encontrada")
     return competencia
 
 
-# Nuevo: lógica para crear competencia desde multipart/form-data
-async def create_competencia(nombre, tipo, codigo, descripcion, criterios_desempeno, file, db: Session):
-    import json
-    # Procesar criterios_desempeno
-    criterios_list = None
-    if criterios_desempeno:
-        try:
-            criterios_list = json.loads(criterios_desempeno)
-            if not isinstance(criterios_list, list):
-                raise ValueError
-        except Exception:
-            criterios_list = [c.strip() for c in criterios_desempeno.split(",") if c.strip()]
-    nueva_competencia = CompetenciasModel(
-        codigo=codigo,
-        nombre=nombre,
-        tipo=tipo,
-        descripcion=descripcion
-    )
-    db.add(nueva_competencia)
-    db.commit()
-    db.refresh(nueva_competencia)
-    # Crear criterios de desempeño si vienen en el payload
-    if criterios_list:
-        for nombre_criterio in criterios_list:
-            criterio = CriterioDesempeno(fk_competencia=nueva_competencia.id_competencia, nombre=nombre_criterio)
-            db.add(criterio)
+async def create_competencia(nombre: str, tipo: str, codigo: str, descripcion: str, criterios_desempeno: str | None, file: UploadFile | None, db: Session):
+    """
+    Crea una nueva competencia, sus criterios y sube un archivo PDF en una única transacción atómica.
+    """
+    criterios_list = _parse_criterios(criterios_desempeno)
+    
+    try:
+        # 1. Crear la instancia del modelo Competencia
+        nueva_competencia = CompetenciasModel(
+            codigo=codigo,
+            nombre=nombre,
+            tipo=tipo,
+            descripcion=descripcion
+        )
+        db.add(nueva_competencia)
+        db.flush()  # Asigna un ID a nueva_competencia sin hacer commit
+
+        # 2. Crear y añadir los criterios de desempeño
+        if criterios_list:
+            for nombre_criterio in criterios_list:
+                criterio = CriterioDesempeno(fk_competencia=nueva_competencia.id_competencia, nombre=nombre_criterio)
+                db.add(criterio)
+
+        # 3. Guardar el archivo PDF si se proporciona
+        if file:
+            filename = f"{nueva_competencia.id_competencia}_{file.filename}"
+            file_path = os.path.join(STATIC_DIR, filename)
+            with open(file_path, "wb") as buffer:
+                buffer.write(await file.read())
+            nueva_competencia.documento_pdf = f"competencias/{filename}"
+
+        # 4. Confirmar todos los cambios en la base de datos
         db.commit()
-    db.refresh(nueva_competencia)
-    # Si se subió archivo, asociar PDF
-    if file:
-        nueva_competencia = upload_competencia_pdf(nueva_competencia.id_competencia, file, db)
-    return nueva_competencia
+        db.refresh(nueva_competencia)
+        return nueva_competencia
+
+    except Exception as e:
+        # 5. Si algo falla, revertir todos los cambios
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error al crear la competencia: {str(e)}")
 
 
-# Nuevo: lógica para actualizar competencia desde multipart/form-data
-async def update_competencia(competencia_id, nombre, tipo, codigo, descripcion, criterios_desempeno, file, db: Session):
-    import json
+async def update_competencia(competencia_id: int, nombre: str, tipo: str, codigo: str, descripcion: str, criterios_desempeno: str | None, file: UploadFile | None, db: Session):
+    """
+    Actualiza una competencia, sus criterios y su archivo PDF en una única transacción atómica.
+    """
     competencia_db = db.query(CompetenciasModel).filter(CompetenciasModel.id_competencia == competencia_id).first()
     if not competencia_db:
         raise HTTPException(status_code=404, detail="Competencia no encontrada")
-    # Solo actualiza los campos recibidos
-    if codigo is not None:
+
+    try:
+        # 1. Actualizar los campos de la competencia
         competencia_db.codigo = codigo
-    if nombre is not None:
         competencia_db.nombre = nombre
-    if tipo is not None:
         competencia_db.tipo = tipo
-    if descripcion is not None:
         competencia_db.descripcion = descripcion
-    db.commit()
-    # Actualizar criterios de desempeño si vienen en el payload
-    if criterios_desempeno is not None:
-        # Procesar criterios
-        try:
-            criterios_list = json.loads(criterios_desempeno)
-            if not isinstance(criterios_list, list):
-                raise ValueError
-        except Exception:
-            criterios_list = [c.strip() for c in criterios_desempeno.split(",") if c.strip()]
-        # Eliminar criterios existentes
-        db.query(CriterioDesempeno).filter(CriterioDesempeno.fk_competencia == competencia_id).delete()
+
+        # 2. Actualizar criterios (borrar los antiguos y crear los nuevos)
+        if criterios_desempeno is not None:
+            criterios_list = _parse_criterios(criterios_desempeno)
+            # Borrar criterios existentes
+            db.query(CriterioDesempeno).filter(CriterioDesempeno.fk_competencia == competencia_id).delete(synchronize_session=False)
+            # Añadir nuevos criterios
+            for nombre_criterio in criterios_list:
+                criterio = CriterioDesempeno(fk_competencia=competencia_id, nombre=nombre_criterio)
+                db.add(criterio)
+
+        # 3. Actualizar el archivo PDF si se proporciona uno nuevo
+        if file:
+            filename = f"{competencia_id}_{file.filename}"
+            file_path = os.path.join(STATIC_DIR, filename)
+            with open(file_path, "wb") as buffer:
+                buffer.write(await file.read())
+            competencia_db.documento_pdf = f"competencias/{filename}"
+
+        # 4. Confirmar todos los cambios
         db.commit()
-        # Crear nuevos criterios
-        for nombre_criterio in criterios_list:
-            criterio = CriterioDesempeno(fk_competencia=competencia_id, nombre=nombre_criterio)
-            db.add(criterio)
-        db.commit()
-    db.refresh(competencia_db)
-    # Si se subió archivo, asociar PDF
-    if file:
-        competencia_db = upload_competencia_pdf(competencia_id, file, db)
-    return competencia_db
+        db.refresh(competencia_db)
+        return competencia_db
+
+    except Exception as e:
+        # 5. Si algo falla, revertir
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error al actualizar la competencia: {str(e)}")
+
 
 def delete_competencia(competencia_id: int, db: Session):
-    competencia = db.query(CompetenciasModel).filter(CompetenciasModel.id_competencia == competencia_id).first()
-    if not competencia:
-        raise HTTPException(status_code=404, detail="Competencia no encontrada")
+    """Elimina una competencia (los criterios se borran en cascada gracias a la relación)."""
+    competencia = get_competencia(competencia_id, db) # Reutiliza la función para obtener y verificar
+    
+    # Opcional: Eliminar el archivo físico si existe
+    if competencia.documento_pdf:
+        file_path = os.path.join(os.path.dirname(STATIC_DIR), competencia.documento_pdf)
+        if os.path.exists(file_path):
+            os.remove(file_path)
+
     db.delete(competencia)
     db.commit()
+    return {"detail": "Competencia eliminada exitosamente"}
 
-def upload_competencia_pdf(competencia_id: int, file: UploadFile, db: Session):
-    competencia = db.query(CompetenciasModel).filter(CompetenciasModel.id_competencia == competencia_id).first()
-    if not competencia:
-        raise HTTPException(status_code=404, detail="Competencia no encontrada")
-    filename = f"{competencia_id}_{file.filename}"
-    file_path = os.path.join(STATIC_DIR, filename)
-    with open(file_path, "wb") as buffer:
-        buffer.write(file.file.read())
-    competencia.documento_pdf = f"competencias/{filename}"
-    db.commit()
-    db.refresh(competencia)
-    return competencia
 
 def get_competencia_pdf(competencia_id: int, db: Session):
-    competencia = db.query(CompetenciasModel).filter(CompetenciasModel.id_competencia == competencia_id).first()
-    if not competencia or not competencia.documento_pdf:
-        raise HTTPException(status_code=404, detail="Documento PDF no encontrado")
-    file_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "static", competencia.documento_pdf)
+    """Obtiene y sirve el archivo PDF de una competencia."""
+    competencia = get_competencia(competencia_id, db)
+    
+    if not competencia.documento_pdf:
+        raise HTTPException(status_code=404, detail="La competencia no tiene un documento PDF asociado.")
+    
+    # Construye la ruta absoluta al archivo
+    file_path = os.path.join(os.path.dirname(STATIC_DIR), competencia.documento_pdf)
+    
     if not os.path.exists(file_path):
-        raise HTTPException(status_code=404, detail="Archivo PDF no existe en el servidor")
+        raise HTTPException(status_code=404, detail="El archivo PDF no existe en el servidor.")
+        
     return FileResponse(file_path, media_type="application/pdf", filename=os.path.basename(file_path))

@@ -1,7 +1,6 @@
 from pydantic import BaseModel, Field
 from typing import Optional, List
 
-# --- Competencias Schemas ---
 class CompetenciaBase(BaseModel):
     codigo: Optional[str] = Field(None, max_length=50, description="Código único de la competencia")
     nombre: str = Field(..., max_length=100)
@@ -12,7 +11,7 @@ class CompetenciaBase(BaseModel):
         description="Tipo de competencia: 'Competencia Especifica' o 'Competencia Generica'"
     )
     descripcion: Optional[str] = None
-    documento_pdf: Optional[str] = None  # Ruta o nombre del PDF
+    documento_pdf: Optional[str] = None
     criterios_desempeno: Optional[List[str]] = Field(default=None, description="Lista de criterios de desempeño (solo nombres)")
 
 class CompetenciaCreate(CompetenciaBase):
@@ -27,12 +26,11 @@ class CompetenciaResponse(BaseModel):
     tipo: str
     descripcion: Optional[str]
     documento_pdf: Optional[str] = None
-    criterios_desempeno: List['CriterioDesempenoResponse'] = [] # Relación uno a muchos
+    criterios_desempeno: List['CriterioDesempenoResponse'] = []
 
     class Config:
         from_attributes = True
 
-# --- Criterios de Desempeño Schemas ---
 class CriterioDesempenoBase(BaseModel):
     fk_competencia: int
     nombre: str = Field(..., max_length=255)

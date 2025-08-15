@@ -27,10 +27,6 @@ def get_competencias(db: Session = Depends(get_db)):
 def get_competencia(competencia_id: int, db: Session = Depends(get_db)):
     return svc_get_competencia(competencia_id, db)
 
-
-
-
-# Nuevo endpoint para crear competencia y subir PDF en un solo request (multipart)
 @competencias_router.post("/competencias", response_model=CompetenciaResponse, status_code=201)
 async def create_competencia(
     nombre: str = Form(...),
@@ -51,9 +47,6 @@ async def create_competencia(
         db=db
     )
 
-
-
-# Nuevo endpoint para actualizar competencia y PDF en un solo request (multipart)
 @competencias_router.put("/competencias/{competencia_id}", response_model=CompetenciaResponse)
 async def update_competencia(
     competencia_id: int,

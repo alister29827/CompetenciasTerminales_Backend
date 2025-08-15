@@ -19,60 +19,6 @@ from app.features.resultados_evaluacion.resultados_evaluacion_router import resu
 from app.features.usuarios.usuarios_router import usuarios_router, roles_router
 from app.features.auth.auth_router import auth_router
 
-def create_db_and_tables():
-    """
-    Crea todas las tablas en la base de datos definidas en los modelos de SQLAlchemy.
-    Esta función se ejecuta una vez al iniciar la aplicación.
-    """
-    print("Intentando crear las tablas de la base de datos...")
-    try:
-        Base.metadata.create_all(bind=engine)
-        print("Tablas de la base de datos creadas exitosamente (si no existían).")
-    except Exception as e:
-        print(f"Error al crear las tablas de la base de datos: {e}")
-
-def seed_curso_competencia_data():
-    """
-    Puebla la tabla de relación 'CursoCompetencia' con datos iniciales.
-    
-    NOTA IMPORTANTE: Esta función está diseñada para ejecutarse una sola vez.
-    Ejecutarla en cada reinicio del servidor es ineficiente. Se recomienda
-    descomentar la llamada a esta función en el evento 'startup' solo la primera
-    vez que se ejecuta la aplicación o cuando sea necesario repoblar los datos.
-    """
-    db = SessionLocal()
-    try:
-        print("Verificando y poblando datos de 'CursoCompetencia'...")
-        cursos = db.query(curso_model.Curso).all()
-        competencias = db.query(competencias_model.Competencia).all()
-        
-        if not cursos or not competencias:
-            print("Advertencia: No se encontraron cursos o competencias para poblar. Saltando el proceso.")
-            return
-
-        for curso in cursos:
-            for competencia in competencias:
-                existe = db.query(curso_competencia_model.CursoCompetencia).filter_by(
-                    fk_curso=curso.id_curso, 
-                    fk_competencia=competencia.id_competencia
-                ).first()
-                if not existe:
-                    relacion = curso_competencia_model.CursoCompetencia(
-                        fk_curso=curso.id_curso, 
-                        fk_competencia=competencia.id_competencia
-                    )
-                    db.add(relacion)
-        
-        db.commit()
-        print("Población de datos de 'CursoCompetencia' completada.")
-    except Exception as e:
-        print(f"Ocurrió un error durante la población de datos: {e}")
-        db.rollback()
-    finally:
-        db.close()
-
-
-# --- 3. Inicialización de la Aplicación FastAPI ---
 app = FastAPI(
     title="Backend Competencias terminales",
     description="Sistema de gestión de competencias terminales para alumnos",
@@ -80,25 +26,6 @@ app = FastAPI(
 )
 
 
-# --- 4. Eventos de la Aplicación (Startup) ---
-@app.on_event("startup")
-def on_startup():
-    """
-    Define las acciones que se realizarán al iniciar la aplicación.
-    """
-    print("El servidor está iniciando...")
-    create_db_and_tables()
-    
-    # Descomenta la siguiente línea SOLO si necesitas poblar la tabla de relación.
-    # Es mejor ejecutar esto una sola vez y luego volver a comentarlo.
-    # seed_curso_competencia_data()
-    
-    print("Inicio completado.")
-
-
-# --- 5. Middleware ---
-# Se configura CORS para permitir peticiones desde cualquier origen.
-# En un entorno de producción, es recomendable restringir los orígenes.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],  # Permite todos los orígenes
@@ -108,19 +35,7 @@ app.add_middleware(
 )
 
 
-# --- 6. Inclusión de Routers de la API ---
-# Cada router agrupa los endpoints de una característica específica.
-app.include_router(cursos_router, prefix="/api", tags=["Cursos"])
-app.include_router(clases_router, prefix="/api", tags=["Clases"])
-app.include_router(alumnos_router, prefix="/api/alumnos", tags=["Alumnos"])
-app.include_router(competencias_router, prefix="/api/competencias", tags=["Competencias"])
-app.include_router(inscripciones_router, prefix="/api/inscripciones", tags=["Inscripciones"])
-app.include_router(evaluaciones_router, prefix="/api/evaluaciones", tags=["Evaluaciones"])
-app.include_router(rubricas_router, prefix="/api/rubricas", tags=["Rúbricas"])
-app.include_router(resultados_evaluacion_router, prefix="/api/resultados_evaluacion", tags=["Resultados Evaluación"])
 
-
-# --- 7. Endpoints de la Raíz y Estáticos ---
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def read_root():
     """
@@ -251,15 +166,17 @@ def favicon():
 
 app.include_router(auth_router, prefix="/api/auth", tags=["Auth"])
 app.include_router(cursos_router, prefix="/api", tags=["Cursos"])
-app.include_router(clases_router, prefix="/api", tags=["Clases"])
-app.include_router(alumnos_router, prefix="/api/alumnos", tags=["Alumnos"])
 app.include_router(competencias_router, prefix="/api/competencias", tags=["Competencias"])
 app.include_router(usuarios_router, prefix="/api", tags=["Usuarios"])
 app.include_router(roles_router, prefix="/api", tags=["Roles"])
+app.include_router(clases_router, prefix="/api", tags=["Clases"])
+app.include_router(alumnos_router, prefix="/api/alumnos", tags=["Alumnos"])
+app.include_router(inscripciones_router, prefix="/api/inscripciones", tags=["Inscripciones"])
+app.include_router(evaluaciones_router, prefix="/api/evaluaciones", tags=["Evaluaciones"])
+app.include_router(rubricas_router, prefix="/api/rubricas", tags=["Rúbricas"])
+app.include_router(resultados_evaluacion_router, prefix="/api/resultados_evaluacion", tags=["Resultados Evaluación"])
 
 
-# --- 8. Bloque de Ejecución Principal ---
-# Este bloque permite ejecutar la aplicación directamente con `python main.py`.
 if __name__ == "__main__":
     print("Iniciando servidor de desarrollo con Uvicorn...")
     uvicorn.run(
@@ -267,5 +184,5 @@ if __name__ == "__main__":
         host="127.0.0.1",
         port=8000,
         reload=True,
-        reload_excludes=["db/*"]  # Evita que el servidor se reinicie si cambian archivos de la BD
+        reload_excludes=["db/*"] 
     )
