@@ -6,14 +6,8 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
-
-# Importaciones locales de tu aplicación
-# Base de datos
 from app.db.session import engine
 from app.models.base import Base
-
-
-# Routers de las características (features) de tu API
 from app.features.cursos.cursos_router import cursos_router
 from app.features.clases.clases_router import clases_router
 from app.features.alumnos.alumnos_router import alumnos_router
@@ -22,9 +16,8 @@ from app.features.inscripciones.inscripciones_router import inscripciones_router
 from app.features.evaluaciones.evaluaciones_router import evaluaciones_router
 from app.features.rubricas.rubricas_router import rubricas_router
 from app.features.resultados_evaluacion.resultados_evaluacion_router import resultados_evaluacion_router
-
-
-# --- 2. Funciones de Configuración de la Base de Datos ---
+from app.features.usuarios.usuarios_router import usuarios_router, roles_router
+from app.features.auth.auth_router import auth_router
 
 def create_db_and_tables():
     """
@@ -241,6 +234,7 @@ def read_root():
 
 @app.get("/favicon.ico", response_class=FileResponse, include_in_schema=False)
 def favicon():
+  
     """
     Sirve el archivo favicon.ico. Asegúrate de que la ruta sea correcta.
     """
@@ -248,6 +242,20 @@ def favicon():
     if os.path.exists(favicon_path):
         return FileResponse(favicon_path)
     return Response(status_code=404)
+    return FileResponse("static/favicon.ico")   
+
+
+# Rutas del API
+
+
+
+app.include_router(auth_router, prefix="/api/auth", tags=["Auth"])
+app.include_router(cursos_router, prefix="/api", tags=["Cursos"])
+app.include_router(clases_router, prefix="/api", tags=["Clases"])
+app.include_router(alumnos_router, prefix="/api/alumnos", tags=["Alumnos"])
+app.include_router(competencias_router, prefix="/api/competencias", tags=["Competencias"])
+app.include_router(usuarios_router, prefix="/api", tags=["Usuarios"])
+app.include_router(roles_router, prefix="/api", tags=["Roles"])
 
 
 # --- 8. Bloque de Ejecución Principal ---
