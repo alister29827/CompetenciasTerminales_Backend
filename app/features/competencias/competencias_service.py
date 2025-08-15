@@ -3,6 +3,7 @@ from fastapi import HTTPException, UploadFile
 from sqlalchemy.orm import Session
 from fastapi.responses import FileResponse
 from app.models import Competencia as CompetenciasModel
+from app.models.criterios_desempeno_model import CriterioDesempeno
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "static", "competencias")
 os.makedirs(STATIC_DIR, exist_ok=True)
@@ -16,36 +17,78 @@ def get_competencia(competencia_id: int, db: Session):
         raise HTTPException(status_code=404, detail="Competencia no encontrada")
     return competencia
 
-def create_competencia(competencia_data, db: Session):
+
+# Nuevo: lógica para crear competencia desde multipart/form-data
+async def create_competencia(nombre, tipo, codigo, descripcion, criterios_desempeno, file, db: Session):
+    import json
+    # Procesar criterios_desempeno
+    criterios_list = None
+    if criterios_desempeno:
+        try:
+            criterios_list = json.loads(criterios_desempeno)
+            if not isinstance(criterios_list, list):
+                raise ValueError
+        except Exception:
+            criterios_list = [c.strip() for c in criterios_desempeno.split(",") if c.strip()]
     nueva_competencia = CompetenciasModel(
-        codigo=competencia_data.codigo,
-        nombre=competencia_data.nombre,
-        tipo=competencia_data.tipo,
-        descripcion=competencia_data.descripcion
+        codigo=codigo,
+        nombre=nombre,
+        tipo=tipo,
+        descripcion=descripcion
     )
     db.add(nueva_competencia)
     db.commit()
     db.refresh(nueva_competencia)
-    # Asociar a todos los cursos existentes automáticamente
-    from app.models.curso_model import Curso
-    from app.models.curso_competencia_model import CursoCompetencia
-    cursos = db.query(Curso).all()
-    for curso in cursos:
-        relacion = CursoCompetencia(fk_curso=curso.id_curso, fk_competencia=nueva_competencia.id_competencia)
-        db.add(relacion)
-    db.commit()
+    # Crear criterios de desempeño si vienen en el payload
+    if criterios_list:
+        for nombre_criterio in criterios_list:
+            criterio = CriterioDesempeno(fk_competencia=nueva_competencia.id_competencia, nombre=nombre_criterio)
+            db.add(criterio)
+        db.commit()
+    db.refresh(nueva_competencia)
+    # Si se subió archivo, asociar PDF
+    if file:
+        nueva_competencia = upload_competencia_pdf(nueva_competencia.id_competencia, file, db)
     return nueva_competencia
 
-def update_competencia(competencia_id: int, competencia_data, db: Session):
+
+# Nuevo: lógica para actualizar competencia desde multipart/form-data
+async def update_competencia(competencia_id, nombre, tipo, codigo, descripcion, criterios_desempeno, file, db: Session):
+    import json
     competencia_db = db.query(CompetenciasModel).filter(CompetenciasModel.id_competencia == competencia_id).first()
     if not competencia_db:
         raise HTTPException(status_code=404, detail="Competencia no encontrada")
-    competencia_db.codigo = competencia_data.codigo
-    competencia_db.nombre = competencia_data.nombre
-    competencia_db.tipo = competencia_data.tipo
-    competencia_db.descripcion = competencia_data.descripcion
+    # Solo actualiza los campos recibidos
+    if codigo is not None:
+        competencia_db.codigo = codigo
+    if nombre is not None:
+        competencia_db.nombre = nombre
+    if tipo is not None:
+        competencia_db.tipo = tipo
+    if descripcion is not None:
+        competencia_db.descripcion = descripcion
     db.commit()
+    # Actualizar criterios de desempeño si vienen en el payload
+    if criterios_desempeno is not None:
+        # Procesar criterios
+        try:
+            criterios_list = json.loads(criterios_desempeno)
+            if not isinstance(criterios_list, list):
+                raise ValueError
+        except Exception:
+            criterios_list = [c.strip() for c in criterios_desempeno.split(",") if c.strip()]
+        # Eliminar criterios existentes
+        db.query(CriterioDesempeno).filter(CriterioDesempeno.fk_competencia == competencia_id).delete()
+        db.commit()
+        # Crear nuevos criterios
+        for nombre_criterio in criterios_list:
+            criterio = CriterioDesempeno(fk_competencia=competencia_id, nombre=nombre_criterio)
+            db.add(criterio)
+        db.commit()
     db.refresh(competencia_db)
+    # Si se subió archivo, asociar PDF
+    if file:
+        competencia_db = upload_competencia_pdf(competencia_id, file, db)
     return competencia_db
 
 def delete_competencia(competencia_id: int, db: Session):
