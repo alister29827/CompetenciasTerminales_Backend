@@ -1,165 +1,235 @@
--- =======================================================================
--- SCRIPT COMPLETO Y CORREGIDO PARA CREAR E INSERTAR DATOS
--- =======================================================================
+ALTER TABLE public.resultados_evaluacion ADD id_resultado serial4 NOT NULL;
 
--- ========= PASO 1: BORRADO SEGURO DE LA ESTRUCTURA ANTERIOR =========
-DROP TABLE IF EXISTS Resultados_Evaluacion CASCADE;
-DROP TABLE IF EXISTS Evaluaciones CASCADE;
-DROP TABLE IF EXISTS Rubricas CASCADE;
-DROP TABLE IF EXISTS Criterios_Desempeno CASCADE;
-DROP TABLE IF EXISTS Curso_Competencia CASCADE;
-DROP TABLE IF EXISTS Inscripciones CASCADE;
-DROP TABLE IF EXISTS Clases CASCADE;
-DROP TABLE IF EXISTS Usuario_Roles CASCADE;
-DROP TABLE IF EXISTS Alumnos CASCADE;
-DROP TABLE IF EXISTS Competencias CASCADE;
-DROP TABLE IF EXISTS Cursos CASCADE;
-DROP TABLE IF EXISTS Roles CASCADE;
-DROP TABLE IF EXISTS Usuarios CASCADE;
+-- Drop table
 
--- ========= PASO 2: CREACIÓN DE LA ESTRUCTURA DE TABLAS =========
-CREATE TABLE Usuarios (
-    id_usuario SERIAL PRIMARY KEY,
-    nombre VARCHAR(255) NOT NULL,
-    nombre_usuario VARCHAR(100) UNIQUE NOT NULL,
-    contraseña_hash VARCHAR(255) NOT NULL,
-    email VARCHAR(255) UNIQUE NOT NULL
-);
+-- DROP TABLE public.usuarios;
 
-CREATE TABLE Roles (
-    id_rol SERIAL PRIMARY KEY,
-    nombre_rol VARCHAR(100) UNIQUE NOT NULL
-);
+CREATE TABLE public.usuarios ( id_usuario serial4 NOT NULL, nombre varchar(255) NOT NULL, nombre_usuario varchar(100) NOT NULL, contraseña_hash varchar(255) NOT NULL, email varchar(255) NOT NULL, CONSTRAINT usuarios_email_key UNIQUE (email), CONSTRAINT usuarios_nombre_usuario_key UNIQUE (nombre_usuario), CONSTRAINT usuarios_pkey PRIMARY KEY (id_usuario));
 
-CREATE TABLE Alumnos (
-    id_alumno SERIAL PRIMARY KEY,
-    codigo VARCHAR(50) UNIQUE NOT NULL,
-    nombres VARCHAR(255) NOT NULL,
-    estado VARCHAR(50) DEFAULT 'Activo'
-);
+-- Permissions
 
-CREATE TABLE Cursos (
-    id_curso SERIAL PRIMARY KEY,
-    nombre VARCHAR(255) NOT NULL,
-    sede VARCHAR(100)
-);
+ALTER TABLE public.usuarios OWNER TO competencias_user;
+GRANT ALL ON TABLE public.usuarios TO competencias_user;
 
-CREATE TABLE Competencias (
-    id_competencia SERIAL PRIMARY KEY,
-    codigo VARCHAR(50) UNIQUE,
-    nombre VARCHAR(255) NOT NULL,
-    descripcion TEXT
-);
+ALTER TABLE public.alumnos ADD id_alumno serial4 NOT NULL;
 
-CREATE TABLE Usuario_Roles (
-    fk_usuario INT NOT NULL REFERENCES Usuarios(id_usuario) ON DELETE CASCADE,
-    fk_rol INT NOT NULL REFERENCES Roles(id_rol) ON DELETE CASCADE,
-    PRIMARY KEY (fk_usuario, fk_rol)
-);
+ALTER TABLE public.evaluaciones ADD fk_competencia int4 NOT NULL;
 
-CREATE TABLE Clases (
-    id_clase SERIAL PRIMARY KEY,
-    nrc VARCHAR(50) UNIQUE NOT NULL,
-    fk_curso INT NOT NULL REFERENCES Cursos(id_curso) ON DELETE CASCADE,
-    fk_docente INT REFERENCES Usuarios(id_usuario) ON DELETE SET NULL
-);
+ALTER TABLE public.cursos ADD sede varchar(100) NULL;
 
-CREATE TABLE Inscripciones (
-    id_inscripcion SERIAL PRIMARY KEY,
-    fk_alumno INT NOT NULL REFERENCES Alumnos(id_alumno) ON DELETE CASCADE,
-    fk_clase INT NOT NULL REFERENCES Clases(id_clase) ON DELETE CASCADE,
-    UNIQUE (fk_alumno, fk_clase)
-);
+ALTER TABLE public.usuarios ADD id_usuario serial4 NOT NULL;
 
-CREATE TABLE Curso_Competencia (
-    fk_curso INT NOT NULL REFERENCES Cursos(id_curso) ON DELETE CASCADE,
-    fk_competencia INT NOT NULL REFERENCES Competencias(id_competencia) ON DELETE CASCADE,
-    PRIMARY KEY (fk_curso, fk_competencia)
-);
+ALTER TABLE public.evaluaciones ADD comentario text NULL;
 
-CREATE TABLE Criterios_Desempeno (
-    id_criterio SERIAL PRIMARY KEY,
-    nombre VARCHAR(255) NOT NULL,
-    fk_competencia INT NOT NULL REFERENCES Competencias(id_competencia) ON DELETE CASCADE
-);
+ALTER TABLE public.inscripciones ADD id_inscripcion serial4 NOT NULL;
 
-CREATE TABLE Rubricas (
-    id_rubrica SERIAL PRIMARY KEY,
-    fk_criterio INT NOT NULL REFERENCES Criterios_Desempeno(id_criterio) ON DELETE CASCADE,
-    nivel_logro VARCHAR(100) NOT NULL,
-    puntuacion NUMERIC(5, 2) NOT NULL CHECK (puntuacion >= 0),
-    UNIQUE (fk_criterio, nivel_logro)
-);
+-- Drop table
 
-CREATE TABLE Evaluaciones (
-    id_evaluacion SERIAL PRIMARY KEY,
-    fk_inscripcion INT NOT NULL REFERENCES Inscripciones(id_inscripcion) ON DELETE CASCADE,
-    fk_competencia INT NOT NULL REFERENCES Competencias(id_competencia) ON DELETE RESTRICT,
-    fk_docente_evaluador INT REFERENCES Usuarios(id_usuario) ON DELETE SET NULL,
-    fecha_evaluacion DATE NOT NULL DEFAULT CURRENT_DATE,
-    nota_final_competencia NUMERIC(5, 2),
-    comentario TEXT
-);
+-- DROP TABLE public.evaluaciones;
 
-CREATE TABLE Resultados_Evaluacion (
-    id_resultado SERIAL PRIMARY KEY,
-    fk_evaluacion INT NOT NULL REFERENCES Evaluaciones(id_evaluacion) ON DELETE CASCADE,
-    fk_criterio INT NOT NULL REFERENCES Criterios_Desempeno(id_criterio) ON DELETE RESTRICT,
-    fk_rubrica INT NOT NULL REFERENCES Rubricas(id_rubrica) ON DELETE RESTRICT,
-    UNIQUE (fk_evaluacion, fk_criterio)
-);
+CREATE TABLE public.evaluaciones ( id_evaluacion serial4 NOT NULL, fk_sesion int4 NOT NULL, fk_inscripcion int4 NOT NULL, fk_competencia int4 NOT NULL, fk_alumno int4 NOT NULL, fk_docente_evaluador int4 NULL, fecha_evaluacion date DEFAULT CURRENT_DATE NOT NULL, nota_final_competencia numeric(5, 2) NULL, nivel_logro text NULL, comentario text NULL, CONSTRAINT evaluaciones_pkey PRIMARY KEY (id_evaluacion), CONSTRAINT evaluaciones_fk_alumno_fkey FOREIGN KEY (fk_alumno) REFERENCES public.alumnos(id_alumno) ON DELETE CASCADE, CONSTRAINT evaluaciones_fk_competencia_fkey FOREIGN KEY (fk_competencia) REFERENCES public.competencias(id_competencia) ON DELETE RESTRICT, CONSTRAINT evaluaciones_fk_docente_evaluador_fkey FOREIGN KEY (fk_docente_evaluador) REFERENCES public.usuarios(id_usuario) ON DELETE SET NULL, CONSTRAINT evaluaciones_fk_inscripcion_fkey FOREIGN KEY (fk_inscripcion) REFERENCES public.inscripciones(id_inscripcion) ON DELETE CASCADE, CONSTRAINT evaluaciones_fk_sesion_fkey FOREIGN KEY (fk_sesion) REFERENCES public.sesiones_evaluacion(id_sesion) ON DELETE CASCADE);
 
+-- Permissions
 
--- ========= PASO 3: INSERCIÓN DE DATOS DE FORMA SEGURA E INTELIGENTE =========
+ALTER TABLE public.evaluaciones OWNER TO competencias_user;
+GRANT ALL ON TABLE public.evaluaciones TO competencias_user;
 
--- Insertar roles (solo Administrador y Docente, como pediste)
-INSERT INTO Roles (nombre_rol) VALUES
-('Administrador'),
-('Docente');
+ALTER TABLE public.inscripciones ADD fk_alumno int4 NOT NULL;
 
--- Insertar usuarios
-INSERT INTO Usuarios (nombre, nombre_usuario, contraseña_hash, email) VALUES
-('Dr. Alan Turing', 'aturing', 'hash_ejemplo_1', 'alan.turing@example.com'),
-('Ada Lovelace', 'alovelace', 'hash_ejemplo_2', 'ada.lovelace@example.com'),
-('Admin General', 'admin', 'hash_ejemplo_3', 'admin@sistem.com');
+ALTER TABLE public.roles ADD id_rol serial4 NOT NULL;
 
--- Asignar roles a los usuarios (FORMA MEJORADA Y SEGURA)
--- Aquí buscamos los IDs dinámicamente en lugar de adivinarlos.
-INSERT INTO Usuario_Roles (fk_usuario, fk_rol)
-SELECT 
-    (SELECT id_usuario FROM Usuarios WHERE nombre_usuario = 'aturing'),
-    (SELECT id_rol FROM Roles WHERE nombre_rol = 'Docente');
+ALTER TABLE public.resultados_evaluacion ADD fk_criterio int4 NOT NULL;
 
-INSERT INTO Usuario_Roles (fk_usuario, fk_rol)
-SELECT 
-    (SELECT id_usuario FROM Usuarios WHERE nombre_usuario = 'alovelace'),
-    (SELECT id_rol FROM Roles WHERE nombre_rol = 'Docente');
+ALTER TABLE public.competencias ADD descripcion text NULL;
 
-INSERT INTO Usuario_Roles (fk_usuario, fk_rol)
-SELECT 
-    (SELECT id_usuario FROM Usuarios WHERE nombre_usuario = 'admin'),
-    (SELECT id_rol FROM Roles WHERE nombre_rol = 'Administrador');
+-- Drop table
 
--- Insertar el resto de los datos de ejemplo...
-INSERT INTO Alumnos (codigo, nombres, estado) VALUES
-('20250001', 'Juan Pérez', 'Activo');
+-- DROP TABLE public.inscripciones;
 
-INSERT INTO Cursos (nombre, sede) VALUES
-('Cálculo I', 'Campus Central'),
-('Programación Orientada a Objetos', 'Campus Central');
+CREATE TABLE public.inscripciones ( id_inscripcion serial4 NOT NULL, fk_alumno int4 NOT NULL, fk_clase int4 NOT NULL, CONSTRAINT inscripciones_fk_alumno_fk_clase_key UNIQUE (fk_alumno, fk_clase), CONSTRAINT inscripciones_pkey PRIMARY KEY (id_inscripcion), CONSTRAINT inscripciones_fk_alumno_fkey FOREIGN KEY (fk_alumno) REFERENCES public.alumnos(id_alumno) ON DELETE CASCADE, CONSTRAINT inscripciones_fk_clase_fkey FOREIGN KEY (fk_clase) REFERENCES public.clases(id_clase) ON DELETE CASCADE);
 
-INSERT INTO Competencias (codigo, nombre, descripcion) VALUES
-('C1', 'Resolución de Problemas', 'Capacidad para identificar, analizar y solucionar problemas complejos.');
+-- Permissions
 
-INSERT INTO Clases (nrc, fk_curso, fk_docente) VALUES
-('10111', 
-    (SELECT id_curso FROM Cursos WHERE nombre = 'Cálculo I'), 
-    (SELECT id_usuario FROM Usuarios WHERE nombre_usuario = 'aturing')
-);
+ALTER TABLE public.inscripciones OWNER TO competencias_user;
+GRANT ALL ON TABLE public.inscripciones TO competencias_user;
 
-INSERT INTO Inscripciones (fk_alumno, fk_clase) VALUES
-((SELECT id_alumno FROM Alumnos WHERE codigo = '20250001'), (SELECT id_clase FROM Clases WHERE nrc = '10111'));
+ALTER TABLE public.usuarios ADD contraseña_hash varchar(255) NOT NULL;
 
--- =======================================================================
--- FIN DEL SCRIPT
--- =======================================================================
+ALTER TABLE public.evaluaciones ADD fk_alumno int4 NOT NULL;
+
+ALTER TABLE public.alumnos ADD codigo varchar(50) NOT NULL;
+
+-- Drop table
+
+-- DROP TABLE public.roles;
+
+CREATE TABLE public.roles ( id_rol serial4 NOT NULL, nombre_rol varchar(100) NOT NULL, CONSTRAINT roles_nombre_rol_key UNIQUE (nombre_rol), CONSTRAINT roles_pkey PRIMARY KEY (id_rol));
+
+-- Permissions
+
+ALTER TABLE public.roles OWNER TO competencias_user;
+GRANT ALL ON TABLE public.roles TO competencias_user;
+
+ALTER TABLE public.sesiones_evaluacion ADD hora_fin time NOT NULL;
+
+ALTER TABLE public.evaluaciones ADD nivel_logro text NULL;
+
+ALTER TABLE public.usuarios ADD email varchar(255) NOT NULL;
+
+ALTER TABLE public.clases ADD nrc varchar(50) NOT NULL;
+
+ALTER TABLE public.cursos ADD id_curso serial4 NOT NULL;
+
+-- Drop table
+
+-- DROP TABLE public.cursos;
+
+CREATE TABLE public.cursos ( id_curso serial4 NOT NULL, nombre varchar(255) NOT NULL, sede varchar(100) NULL, CONSTRAINT cursos_pkey PRIMARY KEY (id_curso));
+
+-- Permissions
+
+ALTER TABLE public.cursos OWNER TO competencias_user;
+GRANT ALL ON TABLE public.cursos TO competencias_user;
+
+ALTER TABLE public.alumnos ADD estado varchar(50) DEFAULT 'Activo'::character varying NULL;
+
+ALTER TABLE public.curso_competencia ADD fk_curso int4 NOT NULL;
+
+ALTER TABLE public.evaluaciones ADD fk_sesion int4 NOT NULL;
+
+ALTER TABLE public.usuario_roles ADD fk_rol int4 NOT NULL;
+
+-- Drop table
+
+-- DROP TABLE public.criterios_desempeno;
+
+CREATE TABLE public.criterios_desempeno ( id_criterio serial4 NOT NULL, nombre varchar(255) NOT NULL, fk_competencia int4 NOT NULL, CONSTRAINT criterios_desempeno_pkey PRIMARY KEY (id_criterio), CONSTRAINT criterios_desempeno_fk_competencia_fkey FOREIGN KEY (fk_competencia) REFERENCES public.competencias(id_competencia) ON DELETE CASCADE);
+
+-- Permissions
+
+ALTER TABLE public.criterios_desempeno OWNER TO competencias_user;
+GRANT ALL ON TABLE public.criterios_desempeno TO competencias_user;
+
+ALTER TABLE public.evaluaciones ADD fk_docente_evaluador int4 NULL;
+
+ALTER TABLE public.sesiones_evaluacion ADD id_sesion serial4 NOT NULL;
+
+ALTER TABLE public.criterios_desempeno ADD fk_competencia int4 NOT NULL;
+
+ALTER TABLE public.sesiones_evaluacion ADD fecha_evaluacion date NOT NULL;
+
+-- Drop table
+
+-- DROP TABLE public.clases;
+
+CREATE TABLE public.clases ( id_clase serial4 NOT NULL, nrc varchar(50) NOT NULL, fk_curso int4 NOT NULL, fk_docente int4 NULL, CONSTRAINT clases_nrc_key UNIQUE (nrc), CONSTRAINT clases_pkey PRIMARY KEY (id_clase), CONSTRAINT clases_fk_curso_fkey FOREIGN KEY (fk_curso) REFERENCES public.cursos(id_curso) ON DELETE CASCADE, CONSTRAINT clases_fk_docente_fkey FOREIGN KEY (fk_docente) REFERENCES public.usuarios(id_usuario) ON DELETE SET NULL);
+
+-- Permissions
+
+ALTER TABLE public.clases OWNER TO competencias_user;
+GRANT ALL ON TABLE public.clases TO competencias_user;
+
+ALTER TABLE public.sesiones_evaluacion ADD fk_clase int4 NOT NULL;
+
+ALTER TABLE public.competencias ADD codigo varchar(50) NULL;
+
+ALTER TABLE public.resultados_evaluacion ADD puntuacion int4 NOT NULL;
+
+ALTER TABLE public.clases ADD fk_curso int4 NOT NULL;
+
+ALTER TABLE public.evaluaciones ADD fk_inscripcion int4 NOT NULL;
+
+ALTER TABLE public.usuarios ADD nombre_usuario varchar(100) NOT NULL;
+
+-- Drop table
+
+-- DROP TABLE public.usuario_roles;
+
+CREATE TABLE public.usuario_roles ( fk_usuario int4 NOT NULL, fk_rol int4 NOT NULL, CONSTRAINT usuario_roles_pkey PRIMARY KEY (fk_usuario, fk_rol), CONSTRAINT usuario_roles_fk_rol_fkey FOREIGN KEY (fk_rol) REFERENCES public.roles(id_rol) ON DELETE CASCADE, CONSTRAINT usuario_roles_fk_usuario_fkey FOREIGN KEY (fk_usuario) REFERENCES public.usuarios(id_usuario) ON DELETE CASCADE);
+
+-- Permissions
+
+ALTER TABLE public.usuario_roles OWNER TO competencias_user;
+GRANT ALL ON TABLE public.usuario_roles TO competencias_user;
+
+ALTER TABLE public.evaluaciones ADD id_evaluacion serial4 NOT NULL;
+
+ALTER TABLE public.sesiones_evaluacion ADD fk_docente_evaluador int4 NOT NULL;
+
+ALTER TABLE public.criterios_desempeno ADD nombre varchar(255) NOT NULL;
+
+ALTER TABLE public.usuarios ADD nombre varchar(255) NOT NULL;
+
+ALTER TABLE public.cursos ADD nombre varchar(255) NOT NULL;
+
+ALTER TABLE public.resultados_evaluacion ADD fk_evaluacion int4 NOT NULL;
+
+ALTER TABLE public.competencias ADD nombre varchar(255) NOT NULL;
+
+-- Drop table
+
+-- DROP TABLE public.competencias;
+
+CREATE TABLE public.competencias ( id_competencia serial4 NOT NULL, codigo varchar(50) NULL, nombre varchar(255) NOT NULL, descripcion text NULL, CONSTRAINT competencias_codigo_key UNIQUE (codigo), CONSTRAINT competencias_pkey PRIMARY KEY (id_competencia));
+
+-- Permissions
+
+ALTER TABLE public.competencias OWNER TO competencias_user;
+GRANT ALL ON TABLE public.competencias TO competencias_user;
+
+ALTER TABLE public.alumnos ADD nombres varchar(255) NOT NULL;
+
+ALTER TABLE public.competencias ADD id_competencia serial4 NOT NULL;
+
+ALTER TABLE public.curso_competencia ADD fk_competencia int4 NOT NULL;
+
+ALTER TABLE public.inscripciones ADD fk_clase int4 NOT NULL;
+
+ALTER TABLE public.criterios_desempeno ADD id_criterio serial4 NOT NULL;
+
+ALTER TABLE public.sesiones_evaluacion ADD hora_inicio time NOT NULL;
+
+-- Drop table
+
+-- DROP TABLE public.resultados_evaluacion;
+
+CREATE TABLE public.resultados_evaluacion ( id_resultado serial4 NOT NULL, fk_evaluacion int4 NOT NULL, fk_criterio int4 NOT NULL, puntuacion int4 NOT NULL, CONSTRAINT resultados_evaluacion_fk_evaluacion_fk_criterio_key UNIQUE (fk_evaluacion, fk_criterio), CONSTRAINT resultados_evaluacion_pkey PRIMARY KEY (id_resultado), CONSTRAINT resultados_evaluacion_fk_criterio_fkey FOREIGN KEY (fk_criterio) REFERENCES public.criterios_desempeno(id_criterio) ON DELETE RESTRICT, CONSTRAINT resultados_evaluacion_fk_evaluacion_fkey FOREIGN KEY (fk_evaluacion) REFERENCES public.evaluaciones(id_evaluacion) ON DELETE CASCADE);
+
+-- Permissions
+
+ALTER TABLE public.resultados_evaluacion OWNER TO competencias_user;
+GRANT ALL ON TABLE public.resultados_evaluacion TO competencias_user;
+
+ALTER TABLE public.evaluaciones ADD nota_final_competencia numeric(5, 2) NULL;
+
+-- Drop table
+
+-- DROP TABLE public.alumnos;
+
+CREATE TABLE public.alumnos ( id_alumno serial4 NOT NULL, codigo varchar(50) NOT NULL, nombres varchar(255) NOT NULL, estado varchar(50) DEFAULT 'Activo'::character varying NULL, CONSTRAINT alumnos_codigo_key UNIQUE (codigo), CONSTRAINT alumnos_pkey PRIMARY KEY (id_alumno));
+
+-- Permissions
+
+ALTER TABLE public.alumnos OWNER TO competencias_user;
+GRANT ALL ON TABLE public.alumnos TO competencias_user;
+
+ALTER TABLE public.clases ADD id_clase serial4 NOT NULL;
+
+ALTER TABLE public.clases ADD fk_docente int4 NULL;
+
+ALTER TABLE public.evaluaciones ADD fecha_evaluacion date DEFAULT CURRENT_DATE NOT NULL;
+
+-- Drop table
+
+-- DROP TABLE public.sesiones_evaluacion;
+
+CREATE TABLE public.sesiones_evaluacion ( id_sesion serial4 NOT NULL, fk_clase int4 NOT NULL, fk_docente_evaluador int4 NOT NULL, fecha_evaluacion date NOT NULL, hora_inicio time NOT NULL, hora_fin time NOT NULL, CONSTRAINT sesiones_evaluacion_pkey PRIMARY KEY (id_sesion), CONSTRAINT sesiones_evaluacion_fk_clase_fkey FOREIGN KEY (fk_clase) REFERENCES public.clases(id_clase) ON DELETE CASCADE, CONSTRAINT sesiones_evaluacion_fk_docente_evaluador_fkey FOREIGN KEY (fk_docente_evaluador) REFERENCES public.usuarios(id_usuario) ON DELETE CASCADE);
+
+-- Permissions
+
+ALTER TABLE public.sesiones_evaluacion OWNER TO competencias_user;
+GRANT ALL ON TABLE public.sesiones_evaluacion TO competencias_user;
+
+ALTER TABLE public.roles ADD nombre_rol varchar(100) NOT NULL;
+
+ALTER TABLE public.usuario_roles ADD fk_usuario int4 NOT NULL;

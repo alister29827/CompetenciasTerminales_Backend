@@ -6,6 +6,7 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.responses import Response
 from app.db.session import engine
 from app.models.base import Base
 from app.features.cursos.cursos_router import cursos_router
