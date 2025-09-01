@@ -1,9 +1,8 @@
-# Importaciones de la librería estándar de Python
 import os
 import sys
-# Importaciones de librerías de terceros (third-party)
 import uvicorn
 from fastapi import FastAPI
+from fastapi import Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 from app.db.session import engine
@@ -21,8 +20,9 @@ from app.features.auth.auth_router import auth_router
 
 app = FastAPI(
     title="Backend Competencias terminales",
-    description="Sistema de gestión de competencias terminales para alumnos",
+    description="Sistema de gestión de de Upao",
     version="1.0.0",
+    developer="Adrian Ruiz, Whinter Lopes & Alixter Vasquez",
 )
 
 

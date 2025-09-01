@@ -11,5 +11,5 @@ class TokenData(BaseModel):
 	username: str | None = None
 
 class UserLogin(BaseModel):
-	nombre_usuario: str  # Aquí se enviará el código de docente como string
+	nombre_usuario: str 
 	contraseña: str
