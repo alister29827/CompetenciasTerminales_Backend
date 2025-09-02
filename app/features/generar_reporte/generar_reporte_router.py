@@ -1,87 +1,140 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import text
-from app.db.session import SessionLocal
+from fastapi.responses import StreamingResponse
 from app.features.auth.decorators import require_any_auth_dep
 from app.features.generar_reporte.generar_reporte_schemas import (
-    SesionEvaluacionCreate, 
-    SesionEvaluacionResponse,
-    DatosEvaluacionResponse,
-    ReporteCompleto
+    EvaluacionClase,
+    GenerarReporteRequest,
+    ReporteGeneradoResponse
 )
 from app.features.generar_reporte.generar_reporte_service import (
-    obtener_datos_evaluacion,
-    crear_sesion_evaluacion,
-    generar_reporte_completo,
-    listar_sesiones_evaluacion
+    listar_evaluaciones_por_clase,
+    generar_reporte_evaluaciones,
+    obtener_reportes_generados,
+    obtener_detalle_reporte
 )
+from app.features.generar_reporte.crear_reportes import (
+    crear_excel_editable,
+    crear_pdf_reporte,
+    generar_respuesta_archivo
+)
+from typing import List
 
 generar_reporte_router = APIRouter(prefix="/generar-reporte", tags=["Generar Reporte"])
 
-@generar_reporte_router.get("/datos-evaluacion/{id_evaluacion}", response_model=DatosEvaluacionResponse)
-def obtener_datos_evaluacion_endpoint(
-    id_evaluacion: int, 
+@generar_reporte_router.get("/evaluaciones/{id_clase}", response_model=List[EvaluacionClase])
+def obtener_evaluaciones_por_clase(
+    id_clase: int,
     current_user: dict = Depends(require_any_auth_dep)
 ):
     """
-    Obtiene los datos básicos de una evaluación: estudiante, nota, asignatura
+    Lista todas las evaluaciones de los estudiantes inscritos en una clase específica
     """
-    return obtener_datos_evaluacion(id_evaluacion)
+    return listar_evaluaciones_por_clase(id_clase)
 
-@generar_reporte_router.post("/sesion-evaluacion", response_model=SesionEvaluacionResponse)
-def crear_sesion_evaluacion_endpoint(
-    sesion: SesionEvaluacionCreate,
+@generar_reporte_router.post("/generar", response_model=ReporteGeneradoResponse)
+def generar_reporte_evaluaciones_endpoint(
+    request: GenerarReporteRequest,
     current_user: dict = Depends(require_any_auth_dep)
 ):
     """
-    Crea una sesión de evaluación con fecha, hora de inicio y hora de término
+    Genera un reporte con las evaluaciones seleccionadas de una clase
     """
-    return crear_sesion_evaluacion(sesion)
+    return generar_reporte_evaluaciones(request)
 
-@generar_reporte_router.get("/reporte-completo/{id_sesion}", response_model=ReporteCompleto)
-def generar_reporte_completo_endpoint(
+@generar_reporte_router.get("/sesiones")
+def listar_sesiones_evaluacion(
+    id_clase: int = None,
+    current_user: dict = Depends(require_any_auth_dep)
+):
+    """
+    Lista todas las sesiones de evaluación generadas, opcionalmente filtradas por clase
+    """
+    return obtener_reportes_generados(id_clase)
+
+@generar_reporte_router.get("/sesiones/{id_sesion}", response_model=ReporteGeneradoResponse)
+def obtener_sesion_detalle(
     id_sesion: int,
     current_user: dict = Depends(require_any_auth_dep)
 ):
     """
-    Genera un reporte completo con todos los datos: evaluación + sesión
+    Obtiene el detalle completo de una sesión de evaluación específica
     """
-    return generar_reporte_completo(id_sesion)
+    return obtener_detalle_reporte(id_sesion)
 
-@generar_reporte_router.get("/evaluaciones-disponibles")
-def listar_evaluaciones_disponibles(current_user: dict = Depends(require_any_auth_dep)):
+@generar_reporte_router.get("/descargar/excel/{id_sesion}")
+def descargar_excel_reporte(
+    id_sesion: int,
+    current_user: dict = Depends(require_any_auth_dep)
+):
     """
-    Lista todas las evaluaciones disponibles para generar reportes
+    Descarga el reporte de una sesión de evaluación como archivo Excel editable
     """
-    db = SessionLocal()
-    query = text("""
-    SELECT 
-        e.id_evaluacion,
-        CONCAT(a.nombres, ' ', a.apellidos) AS nombre_estudiante,
-        e.nota,
-        c.nombre AS nombre_asignatura,
-        cl.nrc,
-        comp.nombre AS nombre_competencia,
-        e.fecha_evaluacion
-    FROM 
-        evaluaciones e
-    JOIN 
-        alumnos a ON e.fk_alumno = a.id_alumno
-    JOIN 
-        competencias comp ON e.fk_competencia = comp.id_competencia
-    JOIN 
-        clases cl ON e.fk_clase = cl.id_clase
-    JOIN 
-        cursos c ON cl.fk_curso = c.id_curso
-    ORDER BY 
-        e.fecha_evaluacion DESC, nombre_estudiante
-    """)
-    result = db.execute(query).fetchall()
-    db.close()
-    return [dict(row._mapping) for row in result]
+    # Obtener los datos del reporte
+    reporte_data = obtener_detalle_reporte(id_sesion)
+    
+    # Crear el archivo Excel
+    excel_buffer = crear_excel_editable(reporte_data)
+    
+    # Generar nombre del archivo
+    fecha_str = reporte_data.fecha_reporte.strftime("%Y%m%d")
+    filename = f"Evaluaciones_NRC_{reporte_data.nrc}_{fecha_str}.xlsx"
+    
+    return generar_respuesta_archivo(
+        excel_buffer, 
+        filename, 
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
 
-@generar_reporte_router.get("/sesiones-evaluacion")
-def listar_sesiones_evaluacion_endpoint(current_user: dict = Depends(require_any_auth_dep)):
+@generar_reporte_router.get("/descargar/pdf/{id_sesion}")
+def descargar_pdf_reporte(
+    id_sesion: int,
+    current_user: dict = Depends(require_any_auth_dep)
+):
     """
-    Lista todas las sesiones de evaluación creadas
+    Descarga el reporte de una sesión de evaluación como archivo PDF
     """
-    return listar_sesiones_evaluacion()
+    # Obtener los datos del reporte
+    reporte_data = obtener_detalle_reporte(id_sesion)
+    
+    # Crear el archivo PDF
+    pdf_buffer = crear_pdf_reporte(reporte_data)
+    
+    # Generar nombre del archivo
+    fecha_str = reporte_data.fecha_reporte.strftime("%Y%m%d")
+    filename = f"Evaluaciones_NRC_{reporte_data.nrc}_{fecha_str}.pdf"
+    
+    return generar_respuesta_archivo(
+        pdf_buffer, 
+        filename, 
+        "application/pdf"
+    )
+
+@generar_reporte_router.post("/generar-con-archivo")
+def generar_reporte_con_archivo(
+    request: GenerarReporteRequest,
+    formato: str = "excel",  # "excel" o "pdf"
+    current_user: dict = Depends(require_any_auth_dep)
+):
+    """
+    Genera un reporte y devuelve directamente el archivo Excel o PDF para descarga
+    """
+    # Generar el reporte
+    reporte_data = generar_reporte_evaluaciones(request)
+    
+    # Generar nombre del archivo
+    fecha_str = reporte_data.fecha_reporte.strftime("%Y%m%d")
+    
+    if formato.lower() == "pdf":
+        # Crear PDF
+        pdf_buffer = crear_pdf_reporte(reporte_data)
+        filename = f"Evaluaciones_NRC_{reporte_data.nrc}_{fecha_str}.pdf"
+        return generar_respuesta_archivo(pdf_buffer, filename, "application/pdf")
+    else:
+        # Crear Excel (por defecto)
+        excel_buffer = crear_excel_editable(reporte_data)
+        filename = f"Evaluaciones_NRC_{reporte_data.nrc}_{fecha_str}.xlsx"
+        return generar_respuesta_archivo(
+            excel_buffer, 
+            filename, 
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )

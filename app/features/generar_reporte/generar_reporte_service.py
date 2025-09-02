@@ -1,192 +1,261 @@
-from sqlalchemy import text
 from fastapi import HTTPException
 from app.db.session import SessionLocal
+from app.models.evaluaciones_model import Evaluacion
+from app.models.alumno_model import Alumno
+from app.models.competencias_model import Competencia
+from app.models.clases_model import Clase
+from app.models.curso_model import Curso
+from app.models.inscripcion_model import Inscripcion
+from app.models.generar_reportes_model import SesionEvaluacion, DetalleSesionEvaluacion
 from app.features.generar_reporte.generar_reporte_schemas import (
-    SesionEvaluacionCreate,
-    SesionEvaluacionResponse,
-    DatosEvaluacionResponse,
-    ReporteCompleto
+    EvaluacionClase,
+    GenerarReporteRequest,
+    ReporteGeneradoResponse
 )
+from typing import List
 
-def obtener_datos_evaluacion(id_evaluacion: int):
+def listar_evaluaciones_por_clase(id_clase: int) -> List[EvaluacionClase]:
     """
-    Obtiene los datos básicos de una evaluación específica
+    Lista todas las evaluaciones de los estudiantes inscritos en una clase específica
     """
     db = SessionLocal()
     try:
-        query = text("""
-        SELECT 
-            e.id_evaluacion,
-            CONCAT(a.nombres, ' ', a.apellidos) AS nombre_estudiante,
-            e.nota,
-            c.nombre AS nombre_asignatura,
-            cl.nrc,
-            comp.nombre AS nombre_competencia,
-            e.fecha_evaluacion
-        FROM 
-            evaluaciones e
-        JOIN 
-            alumnos a ON e.fk_alumno = a.id_alumno
-        JOIN 
-            competencias comp ON e.fk_competencia = comp.id_competencia
-        JOIN 
-            clases cl ON e.fk_clase = cl.id_clase
-        JOIN 
-            cursos c ON cl.fk_curso = c.id_curso
-        WHERE 
-            e.id_evaluacion = :id_evaluacion
-        """)
+        # Obtener todas las evaluaciones de los alumnos inscritos en la clase
+        evaluaciones = db.query(
+            Evaluacion.id_evaluacion,
+            Alumno.nombres.label('nombre_estudiante'),
+            Alumno.codigo.label('codigo_estudiante'),
+            Evaluacion.comentario,
+            Competencia.nombre.label('nombre_competencia'),
+            Competencia.id_competencia,
+            Evaluacion.nota,
+            Evaluacion.nivel_logro
+        ).join(
+            Alumno, Evaluacion.fk_alumno == Alumno.id_alumno
+        ).join(
+            Competencia, Evaluacion.fk_competencia == Competencia.id_competencia
+        ).join(
+            Inscripcion, Inscripcion.fk_alumno == Alumno.id_alumno
+        ).filter(
+            Inscripcion.fk_clase == id_clase
+        ).all()
         
-        result = db.execute(query, {"id_evaluacion": id_evaluacion}).fetchone()
+        if not evaluaciones:
+            raise HTTPException(status_code=404, detail="No se encontraron evaluaciones para esta clase")
         
-        if not result:
-            raise HTTPException(status_code=404, detail="Evaluación no encontrada")
-        
-        return DatosEvaluacionResponse(**dict(result._mapping))
+        return [
+            EvaluacionClase(
+                id_evaluacion=eval.id_evaluacion,
+                nombre_estudiante=eval.nombre_estudiante,
+                codigo_estudiante=eval.codigo_estudiante,
+                comentario=eval.comentario,
+                nombre_competencia=eval.nombre_competencia,
+                id_competencia=eval.id_competencia,
+                nota=eval.nota,
+                nivel_logro=eval.nivel_logro
+            ) for eval in evaluaciones
+        ]
     
     finally:
         db.close()
 
-def crear_sesion_evaluacion(sesion_data: SesionEvaluacionCreate):
+def generar_reporte_evaluaciones(request: GenerarReporteRequest) -> ReporteGeneradoResponse:
     """
-    Crea una nueva sesión de evaluación
+    Genera un reporte creando una sesión de evaluación y guardándolo en la base de datos
     """
     db = SessionLocal()
     try:
-        # Verificar que la evaluación existe
-        verificar_query = text("SELECT id_evaluacion FROM evaluaciones WHERE id_evaluacion = :id_evaluacion")
-        evaluacion_existe = db.execute(verificar_query, {"id_evaluacion": sesion_data.fk_evaluacion}).fetchone()
+        # Verificar que la clase existe y obtener información
+        clase_info = db.query(
+            Clase.id_clase,
+            Clase.nrc,
+            Curso.nombre.label('nombre_curso')
+        ).join(
+            Curso, Clase.fk_curso == Curso.id_curso
+        ).filter(
+            Clase.id_clase == request.id_clase
+        ).first()
         
-        if not evaluacion_existe:
-            raise HTTPException(status_code=404, detail="La evaluación especificada no existe")
+        if not clase_info:
+            raise HTTPException(status_code=404, detail="Clase no encontrada")
         
-        # Insertar la nueva sesión
-        insert_query = text("""
-        INSERT INTO sesiones_evaluacion 
-        (fk_clase, fk_docente_evaluador, fk_evaluacion, fecha_evaluacion, hora_inicio, hora_fin)
-        VALUES (:fk_clase, :fk_docente_evaluador, :fk_evaluacion, :fecha_evaluacion, :hora_inicio, :hora_fin)
-        RETURNING id_sesion
-        """)
+        # Obtener las evaluaciones seleccionadas
+        evaluaciones_seleccionadas = db.query(
+            Evaluacion.id_evaluacion,
+            Alumno.nombres.label('nombre_estudiante'),
+            Alumno.codigo.label('codigo_estudiante'),
+            Evaluacion.comentario,
+            Competencia.nombre.label('nombre_competencia'),
+            Competencia.id_competencia,
+            Evaluacion.nota,
+            Evaluacion.nivel_logro
+        ).join(
+            Alumno, Evaluacion.fk_alumno == Alumno.id_alumno
+        ).join(
+            Competencia, Evaluacion.fk_competencia == Competencia.id_competencia
+        ).filter(
+            Evaluacion.id_evaluacion.in_(request.evaluaciones_seleccionadas)
+        ).all()
         
-        result = db.execute(insert_query, {
-            "fk_clase": sesion_data.fk_clase,
-            "fk_docente_evaluador": sesion_data.fk_docente_evaluador,
-            "fk_evaluacion": sesion_data.fk_evaluacion,
-            "fecha_evaluacion": sesion_data.fecha_evaluacion,
-            "hora_inicio": sesion_data.hora_inicio,
-            "hora_fin": sesion_data.hora_fin
-        })
+        if not evaluaciones_seleccionadas:
+            raise HTTPException(status_code=404, detail="No se encontraron las evaluaciones seleccionadas")
         
-        db.commit()
-        id_sesion = result.fetchone()[0]
+        # Para cada evaluación, crear una sesión de evaluación
+        evaluaciones_reporte = []
+        for eval in evaluaciones_seleccionadas:
+            # Crear sesión de evaluación (usando id_usuario = 1 como ejemplo, deberías usar current_user)
+            nueva_sesion = SesionEvaluacion(
+                fk_clase=request.id_clase,
+                fk_docente_evaluador=1,  # Aquí deberías usar el ID del usuario actual
+                fk_evaluacion=eval.id_evaluacion,
+                fecha_evaluacion=request.fecha_reporte,
+                hora_inicio=request.hora_inicio,
+                hora_fin=request.hora_fin
+            )
+            
+            db.add(nueva_sesion)
+            db.commit()
+            db.refresh(nueva_sesion)
+            
+            # Agregar a la respuesta
+            evaluaciones_reporte.append(
+                EvaluacionClase(
+                    id_evaluacion=eval.id_evaluacion,
+                    nombre_estudiante=eval.nombre_estudiante,
+                    codigo_estudiante=eval.codigo_estudiante,
+                    comentario=eval.comentario,
+                    nombre_competencia=eval.nombre_competencia,
+                    id_competencia=eval.id_competencia,
+                    nota=eval.nota,
+                    nivel_logro=eval.nivel_logro
+                )
+            )
         
-        # Retornar la sesión creada
-        return SesionEvaluacionResponse(
-            id_sesion=id_sesion,
-            fk_clase=sesion_data.fk_clase,
-            fk_docente_evaluador=sesion_data.fk_docente_evaluador,
-            fk_evaluacion=sesion_data.fk_evaluacion,
-            fecha_evaluacion=sesion_data.fecha_evaluacion,
-            hora_inicio=sesion_data.hora_inicio,
-            hora_fin=sesion_data.hora_fin
+        return ReporteGeneradoResponse(
+            id_clase=clase_info.id_clase,
+            nrc=clase_info.nrc,
+            nombre_curso=clase_info.nombre_curso,
+            total_evaluaciones=len(evaluaciones_reporte),
+            fecha_reporte=request.fecha_reporte,
+            evaluaciones=evaluaciones_reporte
         )
     
     except Exception as e:
         db.rollback()
         if isinstance(e, HTTPException):
             raise e
-        raise HTTPException(status_code=500, detail=f"Error al crear la sesión: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error al generar el reporte: {str(e)}")
     
     finally:
         db.close()
 
-def generar_reporte_completo(id_sesion: int):
+def obtener_reportes_generados(id_clase: int = None) -> List[dict]:
     """
-    Genera un reporte completo combinando datos de evaluación y sesión
+    Obtiene la lista de sesiones de evaluación generadas, opcionalmente filtradas por clase
     """
     db = SessionLocal()
     try:
-        query = text("""
-        SELECT 
-            -- Datos de la evaluación
-            e.id_evaluacion,
-            CONCAT(a.nombres, ' ', a.apellidos) AS nombre_estudiante,
-            e.nota,
-            c.nombre AS nombre_asignatura,
-            cl.nrc,
-            comp.nombre AS nombre_competencia,
-            e.fecha_evaluacion AS fecha_evaluacion_original,
-            
-            -- Datos de la sesión
-            s.id_sesion,
-            s.fecha_evaluacion AS fecha_sesion,
-            s.hora_inicio,
-            s.hora_fin,
-            CONCAT(u.nombre, ' - ', u.nombre_usuario) AS nombre_docente_evaluador
-        FROM 
-            sesiones_evaluacion s
-        JOIN 
-            evaluaciones e ON s.fk_evaluacion = e.id_evaluacion
-        JOIN 
-            alumnos a ON e.fk_alumno = a.id_alumno
-        JOIN 
-            competencias comp ON e.fk_competencia = comp.id_competencia
-        JOIN 
-            clases cl ON e.fk_clase = cl.id_clase
-        JOIN 
-            cursos c ON cl.fk_curso = c.id_curso
-        JOIN 
-            usuarios u ON s.fk_docente_evaluador = u.id_usuario
-        WHERE 
-            s.id_sesion = :id_sesion
-        """)
+        query = db.query(
+            SesionEvaluacion.id_sesion,
+            SesionEvaluacion.fecha_evaluacion,
+            SesionEvaluacion.hora_inicio,
+            SesionEvaluacion.hora_fin,
+            Clase.nrc,
+            Curso.nombre.label('nombre_curso')
+        ).join(
+            Clase, SesionEvaluacion.fk_clase == Clase.id_clase
+        ).join(
+            Curso, Clase.fk_curso == Curso.id_curso
+        )
         
-        result = db.execute(query, {"id_sesion": id_sesion}).fetchone()
+        if id_clase:
+            query = query.filter(SesionEvaluacion.fk_clase == id_clase)
         
-        if not result:
+        sesiones = query.order_by(SesionEvaluacion.fecha_evaluacion.desc()).all()
+        
+        return [
+            {
+                "id_sesion": sesion.id_sesion,
+                "fecha_evaluacion": sesion.fecha_evaluacion,
+                "hora_inicio": sesion.hora_inicio,
+                "hora_fin": sesion.hora_fin,
+                "nrc": sesion.nrc,
+                "nombre_curso": sesion.nombre_curso
+            } for sesion in sesiones
+        ]
+    
+    finally:
+        db.close()
+
+def obtener_detalle_reporte(id_sesion: int) -> dict:
+    """
+    Obtiene el detalle completo de una sesión de evaluación específica
+    """
+    db = SessionLocal()
+    try:
+        # Obtener información de la sesión
+        sesion_info = db.query(
+            SesionEvaluacion.id_sesion,
+            SesionEvaluacion.fecha_evaluacion,
+            SesionEvaluacion.hora_inicio,
+            SesionEvaluacion.hora_fin,
+            Clase.id_clase,
+            Clase.nrc,
+            Curso.nombre.label('nombre_curso')
+        ).join(
+            Clase, SesionEvaluacion.fk_clase == Clase.id_clase
+        ).join(
+            Curso, Clase.fk_curso == Curso.id_curso
+        ).filter(
+            SesionEvaluacion.id_sesion == id_sesion
+        ).first()
+        
+        if not sesion_info:
             raise HTTPException(status_code=404, detail="Sesión de evaluación no encontrada")
         
-        return ReporteCompleto(**dict(result._mapping))
-    
-    finally:
-        db.close()
-
-def listar_sesiones_evaluacion():
-    """
-    Lista todas las sesiones de evaluación creadas
-    """
-    db = SessionLocal()
-    try:
-        query = text("""
-        SELECT 
-            s.id_sesion,
-            s.fecha_evaluacion AS fecha_sesion,
-            s.hora_inicio,
-            s.hora_fin,
-            CONCAT(a.nombres, ' ', a.apellidos) AS nombre_estudiante,
-            c.nombre AS nombre_asignatura,
-            comp.nombre AS nombre_competencia,
-            CONCAT(u.nombre, ' - ', u.nombre_usuario) AS nombre_docente_evaluador
-        FROM 
-            sesiones_evaluacion s
-        JOIN 
-            evaluaciones e ON s.fk_evaluacion = e.id_evaluacion
-        JOIN 
-            alumnos a ON e.fk_alumno = a.id_alumno
-        JOIN 
-            competencias comp ON e.fk_competencia = comp.id_competencia
-        JOIN 
-            clases cl ON e.fk_clase = cl.id_clase
-        JOIN 
-            cursos c ON cl.fk_curso = c.id_curso
-        JOIN 
-            usuarios u ON s.fk_docente_evaluador = u.id_usuario
-        ORDER BY 
-            s.fecha_evaluacion DESC, s.hora_inicio DESC
-        """)
+        # Obtener la evaluación asociada a esta sesión
+        evaluacion = db.query(
+            Evaluacion.id_evaluacion,
+            Alumno.nombres.label('nombre_estudiante'),
+            Alumno.codigo.label('codigo_estudiante'),
+            Evaluacion.comentario,
+            Competencia.nombre.label('nombre_competencia'),
+            Competencia.id_competencia,
+            Evaluacion.nota,
+            Evaluacion.nivel_logro
+        ).join(
+            Alumno, Evaluacion.fk_alumno == Alumno.id_alumno
+        ).join(
+            Competencia, Evaluacion.fk_competencia == Competencia.id_competencia
+        ).join(
+            SesionEvaluacion, SesionEvaluacion.fk_evaluacion == Evaluacion.id_evaluacion
+        ).filter(
+            SesionEvaluacion.id_sesion == id_sesion
+        ).first()
         
-        result = db.execute(query).fetchall()
-        return [dict(row._mapping) for row in result]
+        evaluaciones = []
+        if evaluacion:
+            evaluaciones.append(
+                EvaluacionClase(
+                    id_evaluacion=evaluacion.id_evaluacion,
+                    nombre_estudiante=evaluacion.nombre_estudiante,
+                    codigo_estudiante=evaluacion.codigo_estudiante,
+                    comentario=evaluacion.comentario,
+                    nombre_competencia=evaluacion.nombre_competencia,
+                    id_competencia=evaluacion.id_competencia,
+                    nota=evaluacion.nota,
+                    nivel_logro=evaluacion.nivel_logro
+                )
+            )
+        
+        return ReporteGeneradoResponse(
+            id_clase=sesion_info.id_clase,
+            nrc=sesion_info.nrc,
+            nombre_curso=sesion_info.nombre_curso,
+            total_evaluaciones=len(evaluaciones),
+            fecha_reporte=sesion_info.fecha_evaluacion,
+            evaluaciones=evaluaciones
+        )
     
     finally:
         db.close()

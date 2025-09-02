@@ -7,5 +7,6 @@ class Evaluacion(Base):
     fk_alumno = Column(Integer, ForeignKey('alumnos.id_alumno'), nullable=False)
     fk_competencia = Column(Integer, ForeignKey('competencias.id_competencia'), nullable=False)
     fk_rubrica = Column(Integer, ForeignKey('rubricas.id_rubrica'), nullable=False)
-    puntuacion = Column(Float, nullable=False)
+    nota = Column(Float, nullable=False)
     comentario = Column(String(255), nullable=True)
+    nivel_logro = Column(String(50), nullable=True)
