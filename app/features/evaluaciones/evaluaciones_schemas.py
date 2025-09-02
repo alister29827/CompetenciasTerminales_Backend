@@ -1,21 +1,26 @@
-from pydantic import BaseModel
-from typing import Optional
-from datetime import date
+from pydantic import BaseModel, field_validator
+from typing import List, Optional, Union
 
-class EvaluacionCreate(BaseModel):
-    fk_alumno: int
-    fk_competencia: int
-    fk_rubrica: int
-    puntuacion: float
-    comentario: Optional[str] = None
+# --- Esquemas para POST /calificar ---
+class CalificarSimpleRequest(BaseModel):
+    id_clase: int
+    id_alumno: int
+    id_competencia: int
+    puntuacion: list[int] # Permite enviar varias notas, una por cada criterio
+    comentario: str = "" # Comentario opcional
 
-class EvaluacionOut(BaseModel):
+class CalificarSimpleResponse(BaseModel):
     id_evaluacion: int
-    fk_alumno: int
-    fk_competencia: int
-    fk_rubrica: int
-    puntuacion: float
-    comentario: Optional[str]
+    id_clase: int
+    id_alumno: int
+    id_competencia: int
 
-    class Config:
-        from_attributes = True
+# --- Esquemas para GET /evaluaciones ---
+class EvaluacionResponse(BaseModel):
+    id_evaluacion: int
+    competencia: str
+    tipo: str
+
+class EvaluacionesListResponse(BaseModel):
+    success: bool
+    data: List[EvaluacionResponse]

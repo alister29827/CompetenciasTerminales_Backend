@@ -30,8 +30,9 @@ def crear_curso(db: Session, curso_data: CursoCreate):
         db.refresh(nuevo_curso)
         return nuevo_curso
 
-    except Exception:
+    except Exception as e:
         db.rollback()
+        print(f"Error al crear curso: {e}")  # Esto imprime el error en la consola
         raise 
 
 def listar_cursos(db: Session):

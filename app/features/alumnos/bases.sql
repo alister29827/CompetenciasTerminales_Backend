@@ -16,6 +16,7 @@ DROP TABLE IF EXISTS Competencias CASCADE;
 DROP TABLE IF EXISTS Cursos CASCADE;
 DROP TABLE IF EXISTS Roles CASCADE;
 DROP TABLE IF EXISTS Usuarios CASCADE;
+DROP TABLE IF EXISTS sesiones_evaluacion;
 
 -- ========= PASO 2: CREACIÓN DE LA ESTRUCTURA DE TABLAS =========
 CREATE TABLE Usuarios (
@@ -82,84 +83,112 @@ CREATE TABLE Criterios_Desempeno (
     nombre VARCHAR(255) NOT NULL,
     fk_competencia INT NOT NULL REFERENCES Competencias(id_competencia) ON DELETE CASCADE
 );
-
-CREATE TABLE Rubricas (
-    id_rubrica SERIAL PRIMARY KEY,
-    fk_criterio INT NOT NULL REFERENCES Criterios_Desempeno(id_criterio) ON DELETE CASCADE,
-    nivel_logro VARCHAR(100) NOT NULL,
-    puntuacion NUMERIC(5, 2) NOT NULL CHECK (puntuacion >= 0),
-    UNIQUE (fk_criterio, nivel_logro)
-);
-
 CREATE TABLE Evaluaciones (
     id_evaluacion SERIAL PRIMARY KEY,
     fk_inscripcion INT NOT NULL REFERENCES Inscripciones(id_inscripcion) ON DELETE CASCADE,
     fk_competencia INT NOT NULL REFERENCES Competencias(id_competencia) ON DELETE RESTRICT,
+    fk_alumno INT NOT NULL REFERENCES Alumnos(id_alumno) ON DELETE CASCADE,
     fk_docente_evaluador INT REFERENCES Usuarios(id_usuario) ON DELETE SET NULL,
     fecha_evaluacion DATE NOT NULL DEFAULT CURRENT_DATE,
-    nota_final_competencia NUMERIC(5, 2),
+    nota_final_competencia NUMERIC(5,2),
+    nivel_logro TEXT,
     comentario TEXT
+);
+
+CREATE TABLE sesiones_evaluacion (
+    id_sesion SERIAL PRIMARY KEY,
+    fk_clase INT NOT NULL REFERENCES Clases(id_clase) ON DELETE CASCADE,
+    fk_docente_evaluador INT NOT NULL REFERENCES Usuarios(id_usuario) ON DELETE CASCADE,
+    fk_evaluacion INT NOT NULL REFERENCES Evaluaciones(id_evaluacion) ON DELETE CASCADE,
+    fecha_evaluacion DATE NOT NULL,
+    hora_inicio TIME NOT NULL,
+    hora_fin TIME NOT NULL
 );
 
 CREATE TABLE Resultados_Evaluacion (
     id_resultado SERIAL PRIMARY KEY,
     fk_evaluacion INT NOT NULL REFERENCES Evaluaciones(id_evaluacion) ON DELETE CASCADE,
     fk_criterio INT NOT NULL REFERENCES Criterios_Desempeno(id_criterio) ON DELETE RESTRICT,
-    fk_rubrica INT NOT NULL REFERENCES Rubricas(id_rubrica) ON DELETE RESTRICT,
+    puntuacion INT NOT NULL,
     UNIQUE (fk_evaluacion, fk_criterio)
 );
 
-
 -- ========= PASO 3: INSERCIÓN DE DATOS DE FORMA SEGURA E INTELIGENTE =========
 
--- Insertar roles (solo Administrador y Docente, como pediste)
-INSERT INTO Roles (nombre_rol) VALUES
-('Administrador'),
-('Docente');
+-- Roles
+INSERT INTO Roles (nombre_rol) VALUES ('Administrador'), ('Docente');
 
--- Insertar usuarios
+-- Usuarios (2 docentes + admin)
 INSERT INTO Usuarios (nombre, nombre_usuario, contraseña_hash, email) VALUES
-('Dr. Alan Turing', 'aturing', 'hash_ejemplo_1', 'alan.turing@example.com'),
-('Ada Lovelace', 'alovelace', 'hash_ejemplo_2', 'ada.lovelace@example.com'),
-('Admin General', 'admin', 'hash_ejemplo_3', 'admin@sistem.com');
+('Alister Moreno', 'amoreno', 'hash_docente1', 'amoreno@trujillo.edu.pe'),
+('Beatriz Rojas', 'brojas', 'hash_docente2', 'brojas@piura.edu.pe'),
+('Admin General', 'admin', 'hash_admin', 'admin@sistem.com');
 
--- Asignar roles a los usuarios (FORMA MEJORADA Y SEGURA)
--- Aquí buscamos los IDs dinámicamente en lugar de adivinarlos.
+-- Asignar roles
 INSERT INTO Usuario_Roles (fk_usuario, fk_rol)
-SELECT 
-    (SELECT id_usuario FROM Usuarios WHERE nombre_usuario = 'aturing'),
-    (SELECT id_rol FROM Roles WHERE nombre_rol = 'Docente');
+SELECT id_usuario, (SELECT id_rol FROM Roles WHERE nombre_rol='Docente') FROM Usuarios WHERE nombre_usuario='amoreno';
 
 INSERT INTO Usuario_Roles (fk_usuario, fk_rol)
-SELECT 
-    (SELECT id_usuario FROM Usuarios WHERE nombre_usuario = 'alovelace'),
-    (SELECT id_rol FROM Roles WHERE nombre_rol = 'Docente');
+SELECT id_usuario, (SELECT id_rol FROM Roles WHERE nombre_rol='Docente') FROM Usuarios WHERE nombre_usuario='brojas';
 
 INSERT INTO Usuario_Roles (fk_usuario, fk_rol)
-SELECT 
-    (SELECT id_usuario FROM Usuarios WHERE nombre_usuario = 'admin'),
-    (SELECT id_rol FROM Roles WHERE nombre_rol = 'Administrador');
+SELECT id_usuario, (SELECT id_rol FROM Roles WHERE nombre_rol='Administrador') FROM Usuarios WHERE nombre_usuario='admin';
 
--- Insertar el resto de los datos de ejemplo...
-INSERT INTO Alumnos (codigo, nombres, estado) VALUES
-('20250001', 'Juan Pérez', 'Activo');
-
+-- Cursos
 INSERT INTO Cursos (nombre, sede) VALUES
-('Cálculo I', 'Campus Central'),
-('Programación Orientada a Objetos', 'Campus Central');
+('Cálculo I', 'Campus Piura'),
+('Programación Orientada a Objetos', 'Campus Piura'),
+('Cálculo II', 'Campus Trujillo'),
+('Programación Web', 'Campus Trujillo');
 
+-- Competencias
 INSERT INTO Competencias (codigo, nombre, descripcion) VALUES
-('C1', 'Resolución de Problemas', 'Capacidad para identificar, analizar y solucionar problemas complejos.');
+('GEN', 'Genérica', 'Competencia genérica'),
+('ESP', 'Específica', 'Competencia específica');
 
-INSERT INTO Clases (nrc, fk_curso, fk_docente) VALUES
-('10111', 
-    (SELECT id_curso FROM Cursos WHERE nombre = 'Cálculo I'), 
-    (SELECT id_usuario FROM Usuarios WHERE nombre_usuario = 'aturing')
-);
+-- Criterios de desempeño
+INSERT INTO Criterios_Desempeno (nombre, fk_competencia)
+SELECT 'Análisis descriptivo', id_competencia FROM Competencias;
 
-INSERT INTO Inscripciones (fk_alumno, fk_clase) VALUES
-((SELECT id_alumno FROM Alumnos WHERE codigo = '20250001'), (SELECT id_clase FROM Clases WHERE nrc = '10111'));
+-- Clases
+-- Trujillo (docente Alister Moreno)
+INSERT INTO Clases (nrc, fk_curso, fk_docente)
+VALUES 
+('TR101', (SELECT id_curso FROM Cursos WHERE nombre='Cálculo II'), (SELECT id_usuario FROM Usuarios WHERE nombre_usuario='amoreno')),
+('TR102', (SELECT id_curso FROM Cursos WHERE nombre='Programación Web'), (SELECT id_usuario FROM Usuarios WHERE nombre_usuario='amoreno'));
 
--- =======================================================================
--- FIN DEL SCRIPT
--- =======================================================================
+-- Piura (docente Beatriz Rojas)
+INSERT INTO Clases (nrc, fk_curso, fk_docente)
+VALUES 
+('PI101', (SELECT id_curso FROM Cursos WHERE nombre='Cálculo I'), (SELECT id_usuario FROM Usuarios WHERE nombre_usuario='brojas')),
+('PI102', (SELECT id_curso FROM Cursos WHERE nombre='Programación Orientada a Objetos'), (SELECT id_usuario FROM Usuarios WHERE nombre_usuario='brojas'));
+
+-- Alumnos
+-- 10 alumnos Trujillo
+INSERT INTO Alumnos (codigo, nombres) VALUES
+('20250011','Alister Vega'),('20250012','Bruno Torres'),('20250013','Camila Rojas'),
+('20250014','David Flores'),('20250015','Elena Moreno'),('20250016','Fabio Gutierrez'),
+('20250017','Gabriela Diaz'),('20250018','Hector Salazar'),('20250019','Isabel Luna'),('20250020','Jorge Paredes');
+
+-- 10 alumnos Piura
+INSERT INTO Alumnos (codigo, nombres) VALUES
+('20250021','Karen Medina'),('20250022','Luis Ramirez'),('20250023','Mariana Ortiz'),
+('20250024','Nelson Castro'),('20250025','Olga Rivas'),('20250026','Paulo Sanchez'),
+('20250027','Quintin Herrera'),('20250028','Rosa Chavez'),('20250029','Sergio Valdez'),('20250030','Tatiana Silva');
+
+-- Inscripciones
+-- Trujillo
+INSERT INTO Inscripciones (fk_alumno, fk_clase)
+SELECT id_alumno, (SELECT id_clase FROM Clases WHERE nrc='TR101') FROM Alumnos WHERE codigo BETWEEN '20250011' AND '20250015';
+
+INSERT INTO Inscripciones (fk_alumno, fk_clase)
+SELECT id_alumno, (SELECT id_clase FROM Clases WHERE nrc='TR102') FROM Alumnos WHERE codigo BETWEEN '20250016' AND '20250020';
+
+-- Piura
+INSERT INTO Inscripciones (fk_alumno, fk_clase)
+SELECT id_alumno, (SELECT id_clase FROM Clases WHERE nrc='PI101') FROM Alumnos WHERE codigo BETWEEN '20250021' AND '20250025';
+
+INSERT INTO Inscripciones (fk_alumno, fk_clase)
+SELECT id_alumno, (SELECT id_clase FROM Clases WHERE nrc='PI102') FROM Alumnos WHERE codigo BETWEEN '20250026' AND '20250030';
+
+-- Las tablas de evaluación quedan vacías: sesiones_evaluacion, Evaluaciones, Resultados_Evaluacion
