@@ -17,6 +17,7 @@ from app.features.rubricas.rubricas_router import rubricas_router
 from app.features.resultados_evaluacion.resultados_evaluacion_router import resultados_evaluacion_router
 from app.features.usuarios.usuarios_router import usuarios_router, roles_router
 from app.features.auth.auth_router import auth_router
+from app.features.generar_reporte.generar_reporte_router import generar_reporte_router
 
 app = FastAPI(
     title="Backend Competencias terminales",
@@ -175,6 +176,7 @@ app.include_router(inscripciones_router, prefix="/api/inscripciones", tags=["Ins
 app.include_router(evaluaciones_router, prefix="/api/evaluaciones", tags=["Evaluaciones"])
 app.include_router(rubricas_router, prefix="/api/rubricas", tags=["Rúbricas"])
 app.include_router(resultados_evaluacion_router, prefix="/api/resultados_evaluacion", tags=["Resultados Evaluación"])
+app.include_router(generar_reporte_router, prefix="/api", tags=["Generar Reporte"])
 
 
 if __name__ == "__main__":
