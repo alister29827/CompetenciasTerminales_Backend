@@ -1,0 +1,37 @@
+from pydantic import BaseModel
+from datetime import date, time
+from decimal import Decimal
+from typing import List
+
+# Esquema para datos de evaluación simplificado
+class EvaluacionClase(BaseModel):
+    id_evaluacion: int
+    nombre_estudiante: str
+    codigo_estudiante: str
+    comentario: str = None
+    nombre_competencia: str
+    id_competencia: int
+    nota: float = None
+    nivel_logro: str = None
+    
+    class Config:
+        from_attributes = True
+
+# Esquema para generar reporte de evaluados seleccionados
+class GenerarReporteRequest(BaseModel):
+    id_clase: int
+    evaluaciones_seleccionadas: List[int]  # Lista de IDs de evaluaciones
+    fecha_reporte: date
+    hora_inicio: time = None
+    hora_fin: time = None
+    
+class ReporteGeneradoResponse(BaseModel):
+    id_clase: int
+    nrc: str
+    nombre_curso: str
+    total_evaluaciones: int
+    fecha_reporte: date
+    evaluaciones: List[EvaluacionClase]
+    
+    class Config:
+        from_attributes = True

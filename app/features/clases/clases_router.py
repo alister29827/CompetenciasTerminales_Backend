@@ -1,14 +1,33 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.db.session import get_db
+from app.features.auth.decorators import require_supervisor_dep, require_any_auth_dep
 from . import clases_service
 from .clases_schemas import ClaseCreate, ClaseEnrichedResponse, ClaseUpdate
 from typing import List
 
 clases_router = APIRouter()
 
+@clases_router.get("/clases/", response_model=List[ClaseEnrichedResponse])
+def listar_clases(db: Session = Depends(get_db), current_user: dict = Depends(require_any_auth_dep)):
+    clases = clases_service.get_clases(db)
+    resultado = []
+    for clase in clases:
+        curso = db.query(clases_service.Curso).filter_by(id_curso=clase.fk_curso).first()
+        docente = db.query(clases_service.Usuario).filter_by(id_usuario=clase.fk_docente).first()
+        resultado.append({
+            'id_clase': clase.id_clase,
+            'nrc': clase.nrc,
+            'nombre_curso': curso.nombre if curso else '',
+            'sede': curso.sede if curso else '',
+            'nombre_docente': docente.nombre if docente else '',
+            'fk_curso': clase.fk_curso,
+            'fk_docente': clase.fk_docente
+        })
+    return resultado
+
 @clases_router.post("/clases/", response_model=ClaseEnrichedResponse)
-def crear_clase(clase: ClaseCreate, db: Session = Depends(get_db)):
+def crear_clase(clase: ClaseCreate, db: Session = Depends(get_db), current_user: dict = Depends(require_supervisor_dep)):
     nueva_clase = clases_service.crear_clase(db, clase)
     # Enriquecer la respuesta con datos relacionados
     curso = db.query(clases_service.Curso).filter_by(id_curso=nueva_clase.fk_curso).first()
@@ -25,7 +44,7 @@ def crear_clase(clase: ClaseCreate, db: Session = Depends(get_db)):
 
 
 @clases_router.put("/clases/{id_clase}", response_model=ClaseEnrichedResponse)
-def actualizar_clase(id_clase: int, clase: ClaseUpdate, db: Session = Depends(get_db)):
+def actualizar_clase(id_clase: int, clase: ClaseUpdate, db: Session = Depends(get_db), current_user: dict = Depends(require_supervisor_dep)):
     clase_actualizada = clases_service.update_clase(db, id_clase, clase)
     if not clase_actualizada:
         raise HTTPException(status_code=404, detail="Clase no encontrada")
@@ -43,7 +62,7 @@ def actualizar_clase(id_clase: int, clase: ClaseUpdate, db: Session = Depends(ge
 
 
 @clases_router.delete("/clases/{id_clase}", status_code=204)
-def eliminar_clase(id_clase: int, db: Session = Depends(get_db)):
+def eliminar_clase(id_clase: int, db: Session = Depends(get_db), current_user: dict = Depends(require_supervisor_dep)):
     eliminado = clases_service.eliminar_clase(db, id_clase)
     if not eliminado:
         raise HTTPException(status_code=404, detail="Clase no encontrada")

@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.features.auth.decorators import require_supervisor_dep, require_any_auth_dep
 from . import cursos_service, cursos_schemas
 
 router = APIRouter(prefix="/cursos", tags=["Cursos"])
@@ -16,7 +17,7 @@ class CursoUpdateRequest(BaseModel):
 
 
 @router.post("/", response_model=cursos_schemas.CursoResponse)
-def crear_curso(curso: cursos_schemas.CursoCreate, db: Session = Depends(get_db)):
+def crear_curso(curso: cursos_schemas.CursoCreate, db: Session = Depends(get_db), current_user: dict = Depends(require_supervisor_dep)):
     try:
         return cursos_service.crear_curso(db, curso)
     except Exception as e:
@@ -24,12 +25,12 @@ def crear_curso(curso: cursos_schemas.CursoCreate, db: Session = Depends(get_db)
 
 
 @router.get("/", response_model=List[cursos_schemas.CursoResponse])
-def listar_cursos(db: Session = Depends(get_db)):
+def listar_cursos(db: Session = Depends(get_db), current_user: dict = Depends(require_any_auth_dep)):
     return cursos_service.listar_cursos(db)
 
 
 @router.get("/{id_curso}/competencias")
-def listar_competencias_de_curso(id_curso: int, db: Session = Depends(get_db)):
+def listar_competencias_de_curso(id_curso: int, db: Session = Depends(get_db), current_user: dict = Depends(require_any_auth_dep)):
     resultado = cursos_service.obtener_competencias_de_curso(db, id_curso)
     if not resultado:
         raise HTTPException(status_code=404, detail="Curso no encontrado o sin competencias")
@@ -37,7 +38,7 @@ def listar_competencias_de_curso(id_curso: int, db: Session = Depends(get_db)):
 
 
 @router.put("/{id_curso}/competencias")
-def actualizar_curso_y_competencias(id_curso: int, body: CursoUpdateRequest, db: Session = Depends(get_db)):
+def actualizar_curso_y_competencias(id_curso: int, body: CursoUpdateRequest, db: Session = Depends(get_db), current_user: dict = Depends(require_supervisor_dep)):
     try:
         curso_actualizado = cursos_service.actualizar_curso_y_competencias(db, id_curso, body)
         if curso_actualizado is None:
@@ -50,14 +51,14 @@ def actualizar_curso_y_competencias(id_curso: int, body: CursoUpdateRequest, db:
 
 
 @router.delete("/{id_curso}/competencias")
-def eliminar_todas_competencias_de_curso(id_curso: int, db: Session = Depends(get_db)):
+def eliminar_todas_competencias_de_curso(id_curso: int, db: Session = Depends(get_db), current_user: dict = Depends(require_supervisor_dep)):
     eliminadas = cursos_service.eliminar_todas_competencias_de_curso(db, id_curso)
     if eliminadas == 0:
         raise HTTPException(status_code=404, detail="No se encontraron relaciones para eliminar o el curso no existe")
     return {"message": f"{eliminadas} relaciones eliminadas correctamente"}
 
 @router.delete("/{id_curso}", status_code=200)
-def eliminar_un_curso(id_curso: int, db: Session = Depends(get_db)):
+def eliminar_un_curso(id_curso: int, db: Session = Depends(get_db), current_user: dict = Depends(require_supervisor_dep)):
     """
     Elimina un curso específico por su ID.
     """

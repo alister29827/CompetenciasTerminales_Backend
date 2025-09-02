@@ -1,9 +1,8 @@
-# Importaciones de la librería estándar de Python
 import os
 import sys
-# Importaciones de librerías de terceros (third-party)
 import uvicorn
 from fastapi import FastAPI
+from fastapi import Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.responses import Response
@@ -19,11 +18,13 @@ from app.features.evaluaciones.evaluaciones_router import evaluaciones_router
 from app.features.resultados_evaluacion.resultados_evaluacion_router import resultados_evaluacion_router
 from app.features.usuarios.usuarios_router import usuarios_router, roles_router
 from app.features.auth.auth_router import auth_router
+from app.features.generar_reporte.generar_reporte_router import generar_reporte_router
 
 app = FastAPI(
     title="Backend Competencias terminales",
-    description="Sistema de gestión de competencias terminales para alumnos",
+    description="Sistema de gestión de de Upao",
     version="1.0.0",
+    developer="Adrian Ruiz, Whinter Lopes & Alixter Vasquez",
 )
 
 
@@ -176,6 +177,7 @@ app.include_router(inscripciones_router, prefix="/api/inscripciones", tags=["Ins
 app.include_router(evaluaciones_router, prefix="/api/evaluaciones", tags=["Evaluaciones"])
 
 app.include_router(resultados_evaluacion_router, prefix="/api/resultados_evaluacion", tags=["Resultados Evaluación"])
+app.include_router(generar_reporte_router, prefix="/api", tags=["Generar Reporte"])
 
 
 if __name__ == "__main__":

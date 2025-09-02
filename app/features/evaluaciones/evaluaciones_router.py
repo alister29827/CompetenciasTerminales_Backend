@@ -1,8 +1,10 @@
-from fastapi import APIRouter, HTTPException, Body
 from fastapi.responses import JSONResponse
 from typing import List, Optional
 from datetime import date
-from app.features.evaluaciones.evaluaciones_schemas import CalificarSimpleRequest, CalificarSimpleResponse
+from fastapi import APIRouter, HTTPException, Depends, Body
+from app.features.auth.decorators import require_supervisor_dep, require_any_auth_dep 
+from app.features.evaluaciones.evaluaciones_schemas import EvaluacionCreate, EvaluacionOut
+from app.features.evaluaciones.evaluaciones_service import crear_evaluacion, CalificarSimpleRequest, CalificarSimpleResponse
 from app.models.evaluaciones_model import Evaluacion
 from app.models.competencias_model import Competencia
 from app.models.inscripcion_model import Inscripcion
@@ -13,6 +15,10 @@ from app.db.session import SessionLocal
 from pydantic import BaseModel, Field
 
 evaluaciones_router = APIRouter()
+
+@evaluaciones_router.post("/", response_model=EvaluacionOut)
+def registrar_evaluacion(evaluacion: EvaluacionCreate, current_user: dict = Depends(require_any_auth_dep)):
+    return crear_evaluacion(evaluacion)
 
 @evaluaciones_router.post("/calificar", response_model=CalificarSimpleResponse)
 def calificar_competencia(data: CalificarSimpleRequest = Body(...)):
@@ -70,7 +76,7 @@ def calificar_competencia(data: CalificarSimpleRequest = Body(...)):
 
 # Nuevo endpoint para listar alumnos evaluados en una clase específica
 @evaluaciones_router.get("/evaluados-clase/{id_clase}")
-def listar_alumnos_evaluados_por_clase(id_clase: int):
+def listar_alumnos_evaluados_por_clase(id_clase: int, current_user: dict = Depends(require_any_auth_dep)):
     """Lista los alumnos evaluados en una clase, con detalles de evaluación."""
     with SessionLocal() as db:
         clase = db.query(Clase).filter_by(id_clase=id_clase).first()
@@ -105,7 +111,7 @@ class ActualizarEvaluacionRequest(BaseModel):
     comentario: Optional[str] = Field("", description="Comentario opcional")
 
 @evaluaciones_router.put("/actualizar-evaluacion")
-def actualizar_evaluacion(data: ActualizarEvaluacionRequest = Body(...)):
+def actualizar_evaluacion(data: ActualizarEvaluacionRequest = Body(...), current_user: dict = Depends(require_any_auth_dep)):
     """Actualiza la nota y comentario de una evaluación existente."""
     with SessionLocal() as db:
         evaluacion = db.query(Evaluacion).filter_by(fk_clase=data.id_clase, fk_alumno=data.id_alumno).first()
@@ -128,3 +134,14 @@ def actualizar_evaluacion(data: ActualizarEvaluacionRequest = Body(...)):
         db.commit()
         return {"mensaje": "Evaluación actualizada correctamente", "nota_final": nota_final}
 
+@evaluaciones_router.delete("/{id_evaluacion}")
+def eliminar_evaluacion(id_evaluacion: int, current_user: dict = Depends(require_supervisor_dep)):
+    db = SessionLocal()
+    evaluacion = db.query(Evaluacion).filter(Evaluacion.id_evaluacion == id_evaluacion).first()
+    if not evaluacion:
+        db.close()
+        raise HTTPException(status_code=404, detail="Evaluación no encontrada")
+    db.delete(evaluacion)
+    db.commit()
+    db.close()
+    return {"mensaje": "Evaluación eliminada correctamente"}
