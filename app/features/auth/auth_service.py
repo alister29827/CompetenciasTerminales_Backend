@@ -16,7 +16,8 @@ def verify_password(plain_password, hashed_password):
 def get_password_hash(password):
 	return pwd_context.hash(password)
 
-def authenticate_user(db: Session, codigo_docente: int, contraseña: str):
+def authenticate_user(db: Session, codigo_docente: str, contraseña: str):
+	# Ya es string, no necesita conversión
 	user = db.query(Usuario).filter(Usuario.codigo_docente == codigo_docente).first()
 	if not user:
 		return None, None

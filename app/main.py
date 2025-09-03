@@ -1,11 +1,11 @@
-# Importaciones de la librería estándar de Python
 import os
 import sys
-# Importaciones de librerías de terceros (third-party)
 import uvicorn
 from fastapi import FastAPI
+from fastapi import Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.responses import Response
 from app.db.session import engine
 from app.models.base import Base
 from app.features.cursos.cursos_router import cursos_router
@@ -14,15 +14,17 @@ from app.features.alumnos.alumnos_router import alumnos_router
 from app.features.competencias.competencias_router import competencias_router
 from app.features.inscripciones.inscripciones_router import inscripciones_router
 from app.features.evaluaciones.evaluaciones_router import evaluaciones_router
-from app.features.rubricas.rubricas_router import rubricas_router
+
 from app.features.resultados_evaluacion.resultados_evaluacion_router import resultados_evaluacion_router
 from app.features.usuarios.usuarios_router import usuarios_router, roles_router
 from app.features.auth.auth_router import auth_router
+from app.features.generar_reporte.generar_reporte_router import generar_reporte_router
 
 app = FastAPI(
     title="Backend Competencias terminales",
-    description="Sistema de gestión de competencias terminales para alumnos",
+    description="Sistema de gestión de de Upao",
     version="1.0.0",
+    developer="Adrian Ruiz, Whinter Lopes & Alixter Vasquez",
 )
 
 
@@ -68,7 +70,7 @@ def read_root():
                 box-shadow: 0 4px 24px rgba(25, 118, 210, 0.10), 0 1.5px 6px rgba(25, 118, 210, 0.08);
                 padding: 2.5em 3em;
                 max-width: 520px;
-                width: 100%;
+                width: 100%; 
                 text-align: center;
             }
             h1 {
@@ -173,8 +175,9 @@ app.include_router(clases_router, prefix="/api", tags=["Clases"])
 app.include_router(alumnos_router, prefix="/api/alumnos", tags=["Alumnos"])
 app.include_router(inscripciones_router, prefix="/api/inscripciones", tags=["Inscripciones"])
 app.include_router(evaluaciones_router, prefix="/api/evaluaciones", tags=["Evaluaciones"])
-app.include_router(rubricas_router, prefix="/api/rubricas", tags=["Rúbricas"])
+
 app.include_router(resultados_evaluacion_router, prefix="/api/resultados_evaluacion", tags=["Resultados Evaluación"])
+app.include_router(generar_reporte_router, prefix="/api", tags=["Generar Reporte"])
 
 
 if __name__ == "__main__":

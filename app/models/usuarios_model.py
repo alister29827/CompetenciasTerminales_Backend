@@ -8,4 +8,4 @@ class Usuario(Base):
     nombre_usuario = Column(String(100))
     contraseña_hash = Column(String(255))
     email = Column(String(100))
-    codigo_docente = Column(Integer)
+    codigo_docente = Column(String(20))  # String para códigos de docente

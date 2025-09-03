@@ -8,8 +8,8 @@ class Token(BaseModel):
 	rol: str
 
 class TokenData(BaseModel):
-	username: str | None = None
+	codigo_docente: str | None = None
 
 class UserLogin(BaseModel):
-	nombre_usuario: str  # Aquí se enviará el código de docente como string
+	codigo_docente: str 
 	contraseña: str

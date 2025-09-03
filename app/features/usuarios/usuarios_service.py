@@ -38,8 +38,14 @@ def get_usuarios(db: Session):
 	for usuario in usuarios:
 		roles = db.query(UsuarioRol).filter(UsuarioRol.fk_usuario == usuario.id_usuario).all()
 		roles_id = [r.fk_rol for r in roles]
-		usuario_dict = usuario.__dict__.copy()
-		usuario_dict['roles_id'] = roles_id
+		usuario_dict = {
+			'id_usuario': usuario.id_usuario,
+			'nombre': usuario.nombre,
+			'nombre_usuario': usuario.nombre_usuario,
+			'email': usuario.email,
+			'codigo_docente': usuario.codigo_docente,
+			'roles_id': roles_id
+		}
 		usuarios_respuesta.append(usuario_dict)
 	return usuarios_respuesta
 
@@ -50,8 +56,14 @@ def get_usuario(usuario_id: int, db: Session):
 		raise HTTPException(status_code=404, detail="Usuario no encontrado")
 	roles = db.query(UsuarioRol).filter(UsuarioRol.fk_usuario == usuario.id_usuario).all()
 	roles_id = [r.fk_rol for r in roles]
-	usuario_dict = usuario.__dict__.copy()
-	usuario_dict['roles_id'] = roles_id
+	usuario_dict = {
+		'id_usuario': usuario.id_usuario,
+		'nombre': usuario.nombre,
+		'nombre_usuario': usuario.nombre_usuario,
+		'email': usuario.email,
+		'codigo_docente': usuario.codigo_docente,
+		'roles_id': roles_id
+	}
 	return usuario_dict
 
 
@@ -92,8 +104,14 @@ def create_usuario(usuario_data, db: Session):
 	db.commit()
 
 	# Respuesta con roles_id
-	usuario_dict = nuevo_usuario.__dict__.copy()
-	usuario_dict['roles_id'] = usuario_data.roles_id
+	usuario_dict = {
+		'id_usuario': nuevo_usuario.id_usuario,
+		'nombre': nuevo_usuario.nombre,
+		'nombre_usuario': nuevo_usuario.nombre_usuario,
+		'email': nuevo_usuario.email,
+		'codigo_docente': nuevo_usuario.codigo_docente,
+		'roles_id': usuario_data.roles_id
+	}
 	return usuario_dict
 
 
@@ -108,9 +126,13 @@ def update_usuario(usuario_id: int, usuario_data, db: Session):
 	if len(roles) != len(usuario_data.roles_id):
 		raise HTTPException(status_code=404, detail="Uno o más roles no existen")
 
+	# Hashear la contraseña antes de actualizar
+	from app.features.auth.auth_service import get_password_hash
+	hashed_password = get_password_hash(usuario_data.contraseña_hash)
+
 	usuario.nombre = usuario_data.nombre
 	usuario.nombre_usuario = usuario_data.nombre_usuario
-	usuario.contraseña_hash = usuario_data.contraseña_hash
+	usuario.contraseña_hash = hashed_password
 	usuario.email = usuario_data.email
 	usuario.codigo_docente = usuario_data.codigo_docente
 	db.commit()
@@ -132,7 +154,6 @@ def update_usuario(usuario_id: int, usuario_data, db: Session):
 		'id_usuario': usuario.id_usuario,
 		'nombre': usuario.nombre,
 		'nombre_usuario': usuario.nombre_usuario,
-		'contraseña_hash': usuario.contraseña_hash,
 		'email': usuario.email,
 		'codigo_docente': usuario.codigo_docente,
 		'roles_id': roles_id

@@ -1,4 +1,5 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from app.features.auth.decorators import require_supervisor_dep, require_any_auth_dep
 from app.features.inscripciones.inscripciones_schemas import InscripcionCreate
 from app.features.inscripciones.inscripciones_service import crear_inscripcion
 from app.models.alumno_model import Alumno
@@ -10,7 +11,7 @@ inscripciones_router = APIRouter(prefix="/inscripciones", tags=["Inscripciones"]
 
 
 @inscripciones_router.get("/poblar-automatico")
-def poblar_inscripciones_automatico():
+def poblar_inscripciones_automatico(current_user: dict = Depends(require_supervisor_dep)):
     db = SessionLocal()
     alumnos = db.query(Alumno).all()
     clases = db.query(Clase).all()
@@ -36,5 +37,5 @@ def poblar_inscripciones_automatico():
     return {"inscripciones_realizadas": resultado}
     
 @inscripciones_router.post("/")
-def registrar_inscripcion(inscripcion: InscripcionCreate):
+def registrar_inscripcion(inscripcion: InscripcionCreate, current_user: dict = Depends(require_supervisor_dep)):
     return crear_inscripcion(inscripcion.fk_alumno, inscripcion.fk_clase)
