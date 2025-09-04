@@ -9,7 +9,7 @@ from typing import List
 clases_router = APIRouter()
 
 @clases_router.get("/clases/", response_model=List[ClaseEnrichedResponse])
-def listar_clases(db: Session = Depends(get_db), current_user: dict = Depends(require_any_auth_dep)):
+def listar_clases(db: Session = Depends(get_db), current_user: dict = Depends(require_supervisor_dep)):
     return clases_service.listar_clases_enriched(db)
     '''
     clases = clases_service.get_clases(db)
@@ -29,6 +29,11 @@ def listar_clases(db: Session = Depends(get_db), current_user: dict = Depends(re
         })
     return resultado
     '''
+    
+@clases_router.get("/clases/docente/{id_docente}", response_model=List[ClaseEnrichedResponse])
+def listar_clases_docente(id_docente: int, db: Session = Depends(get_db), current_user: dict = Depends(require_any_auth_dep)):
+    return clases_service.listar_clases_por_docente(db, id_docente)
+
 @clases_router.post("/clases/", response_model=ClaseEnrichedResponse)
 def crear_clase(clase: ClaseCreate, db: Session = Depends(get_db), current_user: dict = Depends(require_supervisor_dep)):
     nueva_clase = clases_service.crear_clase(db, clase)
