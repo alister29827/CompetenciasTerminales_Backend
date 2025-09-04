@@ -3,8 +3,8 @@ from typing import List, Optional
 from datetime import date
 from fastapi import APIRouter, HTTPException, Depends, Body
 from app.features.auth.decorators import require_supervisor_dep, require_any_auth_dep 
-from app.features.evaluaciones.evaluaciones_schemas import EvaluacionCreate, EvaluacionOut
-from app.features.evaluaciones.evaluaciones_service import crear_evaluacion, CalificarSimpleRequest, CalificarSimpleResponse
+
+from app.features.evaluaciones.evaluaciones_schemas import CalificarSimpleRequest, CalificarSimpleResponse
 from app.models.evaluaciones_model import Evaluacion
 from app.models.competencias_model import Competencia
 from app.models.inscripcion_model import Inscripcion
@@ -16,9 +16,8 @@ from pydantic import BaseModel, Field
 
 evaluaciones_router = APIRouter()
 
-@evaluaciones_router.post("/", response_model=EvaluacionOut)
-def registrar_evaluacion(evaluacion: EvaluacionCreate, current_user: dict = Depends(require_any_auth_dep)):
-    return crear_evaluacion(evaluacion)
+# ...existing code...
+
 
 @evaluaciones_router.post("/calificar", response_model=CalificarSimpleResponse)
 def calificar_competencia(data: CalificarSimpleRequest = Body(...)):

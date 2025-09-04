@@ -10,3 +10,4 @@ passlib[bcrypt]
 openpyxl
 reportlab
 pandas
+reportlab==4.4.3
