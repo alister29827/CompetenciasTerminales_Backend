@@ -37,7 +37,17 @@ def authenticate_user(db: Session, codigo_docente: str, contraseña: str):
 		rol = "Supervisor"
 	else:
 		rol = None
-	return user, rol
+	
+	# Crear un diccionario con la información del docente (sin contraseña)
+	docente_info = {
+		"id_usuario": user.id_usuario,
+		"nombre": user.nombre,
+		"nombre_usuario": user.nombre_usuario,
+		"email": user.email,
+		"codigo_docente": user.codigo_docente
+	}
+	
+	return user, rol, docente_info
 
 def create_access_token(data: dict, expires_delta: timedelta | None = None):
 	to_encode = data.copy()
