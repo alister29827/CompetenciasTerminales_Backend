@@ -18,6 +18,7 @@ class ResultadoEvaluacionOut(BaseModel):
 
 # Nuevas clases para el import solicitado en el router
 class RegistrarResultadosRequest(BaseModel):
+    id_evaluacion: int
     fk_evaluacion: int
     fk_criterio: int
     puntuacion: int
