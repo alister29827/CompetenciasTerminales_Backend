@@ -10,6 +10,8 @@ clases_router = APIRouter()
 
 @clases_router.get("/clases/", response_model=List[ClaseEnrichedResponse])
 def listar_clases(db: Session = Depends(get_db), current_user: dict = Depends(require_any_auth_dep)):
+    return clases_service.listar_clases_enriched(db)
+    '''
     clases = clases_service.get_clases(db)
     resultado = []
     for clase in clases:
@@ -22,10 +24,11 @@ def listar_clases(db: Session = Depends(get_db), current_user: dict = Depends(re
             'sede': curso.sede if curso else '',
             'nombre_docente': docente.nombre if docente else '',
             'fk_curso': clase.fk_curso,
-            'fk_docente': clase.fk_docente
+            'fk_docente': clase.fk_docente,
+            'codigo_docente': docente.codigo if docente else '',
         })
     return resultado
-
+    '''
 @clases_router.post("/clases/", response_model=ClaseEnrichedResponse)
 def crear_clase(clase: ClaseCreate, db: Session = Depends(get_db), current_user: dict = Depends(require_supervisor_dep)):
     nueva_clase = clases_service.crear_clase(db, clase)
@@ -39,7 +42,8 @@ def crear_clase(clase: ClaseCreate, db: Session = Depends(get_db), current_user:
         'sede': curso.sede if curso else '',
         'nombre_docente': docente.nombre if docente else '',
         'fk_curso': nueva_clase.fk_curso,
-        'fk_docente': nueva_clase.fk_docente
+        'fk_docente': nueva_clase.fk_docente,
+        'codigo_docente': docente.codigo_docente if docente else '',
     }
 
 
@@ -56,6 +60,7 @@ def actualizar_clase(id_clase: int, clase: ClaseUpdate, db: Session = Depends(ge
         'nombre_curso': curso.nombre if curso else '',
         'sede': curso.sede if curso else '',
         'nombre_docente': docente.nombre if docente else '',
+        'codigo_docente': docente.codigo_docente if docente else '',
         'fk_curso': clase_actualizada.fk_curso,
         'fk_docente': clase_actualizada.fk_docente
     }

@@ -47,11 +47,13 @@ def listar_clases_enriched(db: Session):
             Curso.nombre.label('nombre_curso'),
             Curso.sede,
             Usuario.nombre.label('nombre_docente'),
+            Usuario.codigo_docente.label('codigo_docente'),
             Clase.fk_curso,
             Clase.fk_docente
         )
         .join(Curso, Clase.fk_curso == Curso.id_curso)
         .join(Usuario, Clase.fk_docente == Usuario.id_usuario)
+        
         .all()
     )
     return [
@@ -61,8 +63,11 @@ def listar_clases_enriched(db: Session):
             'nombre_curso': r.nombre_curso,
             'sede': r.sede,
             'nombre_docente': r.nombre_docente,
+            'codigo_docente': r.codigo_docente,
             'fk_curso': r.fk_curso,
             'fk_docente': r.fk_docente
         }
         for r in results
     ]
+def get_clases(db: Session):
+    return listar_clases(db)

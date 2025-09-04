@@ -20,8 +20,10 @@ class ClaseEnrichedResponse(BaseModel):
     nombre_curso: str
     sede: str
     nombre_docente: str
+    codigo_docente: str
     fk_curso: int
     fk_docente: int
+
 
     class Config:
         from_attributes = True

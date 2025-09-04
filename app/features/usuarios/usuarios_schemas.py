@@ -18,7 +18,7 @@ class UsuarioBase(BaseModel):
 	nombre: str
 	nombre_usuario: str
 	email: EmailStr
-	codigo_docente: int
+	codigo_docente: str
 	roles_id: list[int]
 
 

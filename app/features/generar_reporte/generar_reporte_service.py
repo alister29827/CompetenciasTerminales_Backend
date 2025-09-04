@@ -6,6 +6,7 @@ from app.models.competencias_model import Competencia
 from app.models.clases_model import Clase
 from app.models.curso_model import Curso
 from app.models.inscripcion_model import Inscripcion
+from app.models.usuarios_model import Usuario
 from app.models.generar_reportes_model import SesionEvaluacion, DetalleSesionEvaluacion
 from app.features.generar_reporte.generar_reporte_schemas import (
     EvaluacionClase,
@@ -28,14 +29,17 @@ def listar_evaluaciones_por_clase(id_clase: int) -> List[EvaluacionClase]:
             Evaluacion.comentario,
             Competencia.nombre.label('nombre_competencia'),
             Competencia.id_competencia,
-            Evaluacion.nota_final_competencia,
-            Evaluacion.nivel_logro
+            Evaluacion.nota_final_competencia.label('nota'),
+            Evaluacion.nivel_logro,
+            Usuario.nombre.label('nombre_docente')
         ).join(
             Alumno, Evaluacion.fk_alumno == Alumno.id_alumno
         ).join(
             Competencia, Evaluacion.fk_competencia == Competencia.id_competencia
         ).join(
             Inscripcion, Inscripcion.fk_alumno == Alumno.id_alumno
+        ).outerjoin(
+            Usuario, Evaluacion.fk_docente_evaluador == Usuario.id_usuario
         ).filter(
             Inscripcion.fk_clase == id_clase
         ).all()
@@ -51,8 +55,9 @@ def listar_evaluaciones_por_clase(id_clase: int) -> List[EvaluacionClase]:
                 comentario=eval.comentario,
                 nombre_competencia=eval.nombre_competencia,
                 id_competencia=eval.id_competencia,
-                nota=eval.nota_final_competencia,
-                nivel_logro=eval.nivel_logro
+                nota=eval.nota,
+                nivel_logro=eval.nivel_logro,
+                nombre_docente=eval.nombre_docente
             ) for eval in evaluaciones
         ]
     
@@ -87,12 +92,15 @@ def generar_reporte_evaluaciones(request: GenerarReporteRequest) -> ReporteGener
             Evaluacion.comentario,
             Competencia.nombre.label('nombre_competencia'),
             Competencia.id_competencia,
-            Evaluacion.nota_final_competencia,
-            Evaluacion.nivel_logro
+            Evaluacion.nota_final_competencia.label('nota'),
+            Evaluacion.nivel_logro,
+            Usuario.nombre.label('nombre_docente')
         ).join(
             Alumno, Evaluacion.fk_alumno == Alumno.id_alumno
         ).join(
             Competencia, Evaluacion.fk_competencia == Competencia.id_competencia
+        ).outerjoin(
+            Usuario, Evaluacion.fk_docente_evaluador == Usuario.id_usuario
         ).filter(
             Evaluacion.id_evaluacion.in_(request.evaluaciones_seleccionadas)
         ).all()
@@ -104,19 +112,18 @@ def generar_reporte_evaluaciones(request: GenerarReporteRequest) -> ReporteGener
         evaluaciones_reporte = []
         for eval in evaluaciones_seleccionadas:
             # Crear sesión de evaluación (usando id_usuario = 1 como ejemplo, deberías usar current_user)
-            # Comentado temporalmente para aislar el error
-            # nueva_sesion = SesionEvaluacion(
-            #     fk_clase=request.id_clase,
-            #     fk_docente_evaluador=1,  # Aquí deberías usar el ID del usuario actual
-            #     fk_evaluacion=eval.id_evaluacion,
-            #     fecha_evaluacion=request.fecha_reporte,
-            #     hora_inicio=request.hora_inicio,
-            #     hora_fin=request.hora_fin
-            # )
+            nueva_sesion = SesionEvaluacion(
+                fk_clase=request.id_clase,
+                fk_docente_evaluador=1,  # Aquí deberías usar el ID del usuario actual
+                fk_evaluacion=eval.id_evaluacion,
+                fecha_evaluacion=request.fecha_reporte,
+                hora_inicio=request.hora_inicio,
+                hora_fin=request.hora_fin
+            )
             
-            # db.add(nueva_sesion)
-            # db.commit()
-            # db.refresh(nueva_sesion)
+            db.add(nueva_sesion)
+            db.commit()
+            db.refresh(nueva_sesion)
             
             # Agregar a la respuesta
             evaluaciones_reporte.append(
@@ -127,8 +134,9 @@ def generar_reporte_evaluaciones(request: GenerarReporteRequest) -> ReporteGener
                     comentario=eval.comentario,
                     nombre_competencia=eval.nombre_competencia,
                     id_competencia=eval.id_competencia,
-                    nota=eval.nota_final_competencia,
-                    nivel_logro=eval.nivel_logro
+                    nota=eval.nota,
+                    nivel_logro=eval.nivel_logro,
+                    nombre_docente=eval.nombre_docente
                 )
             )
         
@@ -222,14 +230,17 @@ def obtener_detalle_reporte(id_sesion: int) -> dict:
             Evaluacion.comentario,
             Competencia.nombre.label('nombre_competencia'),
             Competencia.id_competencia,
-            Evaluacion.nota_final_competencia,
-            Evaluacion.nivel_logro
+            Evaluacion.nota_final_competencia.label('nota'),
+            Evaluacion.nivel_logro,
+            Usuario.nombre.label('nombre_docente')
         ).join(
             Alumno, Evaluacion.fk_alumno == Alumno.id_alumno
         ).join(
             Competencia, Evaluacion.fk_competencia == Competencia.id_competencia
         ).join(
             SesionEvaluacion, SesionEvaluacion.fk_evaluacion == Evaluacion.id_evaluacion
+        ).outerjoin(
+            Usuario, Evaluacion.fk_docente_evaluador == Usuario.id_usuario
         ).filter(
             SesionEvaluacion.id_sesion == id_sesion
         ).first()
@@ -244,8 +255,9 @@ def obtener_detalle_reporte(id_sesion: int) -> dict:
                     comentario=evaluacion.comentario,
                     nombre_competencia=evaluacion.nombre_competencia,
                     id_competencia=evaluacion.id_competencia,
-                    nota=evaluacion.nota_final_competencia,
-                    nivel_logro=evaluacion.nivel_logro
+                    nota=evaluacion.nota,
+                    nivel_logro=evaluacion.nivel_logro,
+                    nombre_docente=evaluacion.nombre_docente
                 )
             )
         
