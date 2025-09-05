@@ -1,6 +1,12 @@
 
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, List
+
+class CompetenciaInfo(BaseModel):
+	id_competencia: int
+	codigo: Optional[str]
+	nombre: str
+	tipo: str
 
 class DocenteInfo(BaseModel):
 	id_usuario: int
@@ -8,6 +14,7 @@ class DocenteInfo(BaseModel):
 	nombre_usuario: str
 	email: str
 	codigo_docente: str
+	competencias: List[CompetenciaInfo] = []
 
 class Token(BaseModel):
 	access_token: str
