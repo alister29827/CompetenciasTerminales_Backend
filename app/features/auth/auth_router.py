@@ -12,7 +12,9 @@ auth_router = APIRouter()
 
 @auth_router.post("/login", response_model=Token)
 def login_for_access_token(user_login: UserLogin, db: Session = Depends(get_db)):
-	user, rol = authenticate_user(db, user_login.codigo_docente, user_login.contraseña)
+	result = authenticate_user(db, user_login.codigo_docente, user_login.contraseña)
+	user, rol, docente_info = result if len(result) == 3 else (result[0], result[1], None)
+	
 	if not user:
 		raise HTTPException(
 			status_code=status.HTTP_401_UNAUTHORIZED,
@@ -28,4 +30,9 @@ def login_for_access_token(user_login: UserLogin, db: Session = Depends(get_db))
 	access_token = create_access_token(
 		data={"sub": user.codigo_docente, "rol": rol}, expires_delta=access_token_expires
 	)
-	return {"access_token": access_token, "token_type": "bearer", "rol": rol}
+	return {
+		"access_token": access_token, 
+		"token_type": "bearer", 
+		"rol": rol,
+		"docente": docente_info
+	}

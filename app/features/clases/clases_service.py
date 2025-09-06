@@ -53,7 +53,37 @@ def listar_clases_enriched(db: Session):
         )
         .join(Curso, Clase.fk_curso == Curso.id_curso)
         .join(Usuario, Clase.fk_docente == Usuario.id_usuario)
-        
+        .all()
+    )
+    return [
+        {
+            'id_clase': r.id_clase,
+            'nrc': r.nrc,
+            'nombre_curso': r.nombre_curso,
+            'sede': r.sede,
+            'nombre_docente': r.nombre_docente,
+            'codigo_docente': r.codigo_docente,
+            'fk_curso': r.fk_curso,
+            'fk_docente': r.fk_docente
+        }
+        for r in results
+    ]
+
+def listar_clases_por_docente(db: Session, id_docente: int):
+    results = (
+        db.query(
+            Clase.id_clase,
+            Clase.nrc,
+            Curso.nombre.label('nombre_curso'),
+            Curso.sede,
+            Usuario.nombre.label('nombre_docente'),
+            Usuario.codigo_docente.label('codigo_docente'),
+            Clase.fk_curso,
+            Clase.fk_docente
+        )
+        .join(Curso, Clase.fk_curso == Curso.id_curso)
+        .join(Usuario, Clase.fk_docente == Usuario.id_usuario)
+        .filter(Clase.fk_docente == id_docente)
         .all()
     )
     return [

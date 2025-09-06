@@ -4,7 +4,7 @@ from datetime import date
 from fastapi import APIRouter, HTTPException, Depends, Body
 from app.features.auth.decorators import require_supervisor_dep, require_any_auth_dep 
 
-from app.features.evaluaciones.evaluaciones_schemas import CalificarSimpleRequest, CalificarSimpleResponse
+from app.features.evaluaciones.evaluaciones_schemas import CalificarSimpleRequest, CalificarSimpleResponse, AlumnoEvaluadoResponse, CompetenciaEvaluacionInfo
 from app.models.evaluaciones_model import Evaluacion
 from app.models.competencias_model import Competencia
 from app.models.inscripcion_model import Inscripcion
@@ -15,6 +15,40 @@ from app.db.session import SessionLocal
 from pydantic import BaseModel, Field
 
 evaluaciones_router = APIRouter()
+
+# Endpoint para obtener todas las evaluaciones con información completa de competencias
+@evaluaciones_router.get("/evaluaciones", response_model=List[dict])
+def get_evaluaciones(current_user: dict = Depends(require_any_auth_dep)):
+    """Obtiene todas las evaluaciones con información completa de competencias incluyendo código y tipo."""
+    with SessionLocal() as db:
+        # Join entre evaluaciones y competencias para obtener toda la información
+        evaluaciones = (
+            db.query(Evaluacion, Competencia)
+            .join(Competencia, Evaluacion.fk_competencia == Competencia.id_competencia)
+            .all()
+        )
+        
+        resultado = []
+        for evaluacion, competencia in evaluaciones:
+            resultado.append({
+                "id_evaluacion": evaluacion.id_evaluacion,
+                "fk_clase": evaluacion.fk_clase,
+                "fk_alumno": evaluacion.fk_alumno,
+                "fk_docente_evaluador": evaluacion.fk_docente_evaluador,
+                "fecha_evaluacion": evaluacion.fecha_evaluacion,
+                "nota_final_competencia": evaluacion.nota_final_competencia,
+                "nivel_logro": evaluacion.nivel_logro,
+                "comentario": evaluacion.comentario,
+                "competencia": {
+                    "id_competencia": competencia.id_competencia,
+                    "codigo": competencia.codigo,
+                    "nombre": competencia.nombre,
+                    "tipo": competencia.tipo,
+                    "descripcion": competencia.descripcion
+                }
+            })
+        
+        return resultado
 
 # ...existing code...
 
@@ -74,9 +108,9 @@ def calificar_competencia(data: CalificarSimpleRequest = Body(...)):
         )
 
 # Nuevo endpoint para listar alumnos evaluados en una clase específica
-@evaluaciones_router.get("/evaluados-clase/{id_clase}")
+@evaluaciones_router.get("/evaluados-clase/{id_clase}", response_model=dict)
 def listar_alumnos_evaluados_por_clase(id_clase: int, current_user: dict = Depends(require_any_auth_dep)):
-    """Lista los alumnos evaluados en una clase, con detalles de evaluación."""
+    """Lista los alumnos evaluados en una clase, con detalles de evaluación incluyendo código y tipo de competencia."""
     with SessionLocal() as db:
         clase = db.query(Clase).filter_by(id_clase=id_clase).first()
         nombre_clase = clase.nrc if clase else None
@@ -86,12 +120,20 @@ def listar_alumnos_evaluados_por_clase(id_clase: int, current_user: dict = Depen
             alumno = db.query(Alumno).filter_by(id_alumno=ev.fk_alumno).first()
             competencia = db.query(Competencia).filter_by(id_competencia=ev.fk_competencia).first()
             criterios = db.query(CriterioDesempeno).filter_by(fk_competencia=ev.fk_competencia).all()
+            
+            competencia_info = {
+                "id_competencia": competencia.id_competencia if competencia else None,
+                "codigo": competencia.codigo if competencia else None,
+                "nombre": competencia.nombre if competencia else None,
+                "tipo": competencia.tipo if competencia else None
+            }
+            
             alumnos_evaluados.append({
                 "id_alumno": ev.fk_alumno,
                 "nombre_alumno": alumno.nombres if alumno else None,
                 "codigo_alumno": alumno.codigo if alumno else None,
                 "estado": alumno.estado if alumno else None,
-                "competencia": competencia.nombre if competencia else None,
+                "competencia": competencia_info,
                 "criterios": [c.nombre for c in criterios],
                 "nota": ev.nota_final_competencia,
                 "nivel_logro": ev.nivel_logro,

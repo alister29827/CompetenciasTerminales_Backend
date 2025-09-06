@@ -37,7 +37,44 @@ def authenticate_user(db: Session, codigo_docente: str, contraseña: str):
 		rol = "Supervisor"
 	else:
 		rol = None
-	return user, rol
+	
+	# Obtener competencias del docente
+	from app.models.clases_model import Clase
+	from app.models.curso_model import Curso
+	from app.models.curso_competencia_model import CursoCompetencia
+	from app.models.competencias_model import Competencia
+	
+	competencias_query = (
+		db.query(Competencia)
+		.join(CursoCompetencia, Competencia.id_competencia == CursoCompetencia.fk_competencia)
+		.join(Curso, CursoCompetencia.fk_curso == Curso.id_curso)
+		.join(Clase, Curso.id_curso == Clase.fk_curso)
+		.filter(Clase.fk_docente == user.id_usuario)
+		.distinct()
+	)
+	
+	competencias = competencias_query.all()
+	competencias_info = [
+		{
+			"id_competencia": comp.id_competencia,
+			"codigo": comp.codigo,
+			"nombre": comp.nombre,
+			"tipo": comp.tipo
+		}
+		for comp in competencias
+	]
+	
+	# Crear un diccionario con la información del docente (sin contraseña)
+	docente_info = {
+		"id_usuario": user.id_usuario,
+		"nombre": user.nombre,
+		"nombre_usuario": user.nombre_usuario,
+		"email": user.email,
+		"codigo_docente": user.codigo_docente,
+		"competencias": competencias_info
+	}
+	
+	return user, rol, docente_info
 
 def create_access_token(data: dict, expires_delta: timedelta | None = None):
 	to_encode = data.copy()
