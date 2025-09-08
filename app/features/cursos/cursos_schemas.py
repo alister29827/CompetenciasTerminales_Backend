@@ -8,11 +8,8 @@ class CursoBase(BaseModel):
 class CompetenciaResponse(BaseModel):
     id_competencia: int
     codigo: str
-<<<<<<< HEAD
-    nombre: str
-=======
     nombre: Optional[str]
->>>>>>> 2d103f4e02d68a1fd1083630fd917ccc12058343
+
     tipo: Optional[str]
 
     class Config:
