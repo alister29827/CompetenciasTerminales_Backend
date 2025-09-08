@@ -8,8 +8,8 @@ class CursoBase(BaseModel):
 class CompetenciaResponse(BaseModel):
     id_competencia: int
     codigo: str
-    nombre: str
-    tipo: str
+    nombre: Optional[str]
+    tipo: Optional[str]
 
     class Config:
         orm_mode = True
