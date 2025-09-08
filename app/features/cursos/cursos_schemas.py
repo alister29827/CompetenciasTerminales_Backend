@@ -9,7 +9,7 @@ class CompetenciaResponse(BaseModel):
     id_competencia: int
     codigo: str
     nombre: str
-    tipo: str
+    tipo: Optional[str]
 
     class Config:
         orm_mode = True

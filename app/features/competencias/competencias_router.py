@@ -7,11 +7,12 @@ import os
 from fastapi.responses import FileResponse
 from app.db.session import get_db
 from app.features.auth.decorators import require_supervisor_dep, require_any_auth_dep
-from .competencias_schemas import CompetenciaResponse, CompetenciaCreate
+from .competencias_schemas import CompetenciaResponse, CompetenciaCreate, CompetenciaClaseResponse
 from fastapi import Form
 from .competencias_service import (
     get_competencias as svc_get_competencias,
     get_competencia as svc_get_competencia,
+    get_competencias_por_clase as svc_get_competencias_por_clase,
     create_competencia as svc_create_competencia,
     update_competencia as svc_update_competencia,
     delete_competencia as svc_delete_competencia,
@@ -27,6 +28,11 @@ def get_competencias(db: Session = Depends(get_db), current_user: dict = Depends
 @competencias_router.get("/competencias/{competencia_id}", response_model=CompetenciaResponse)
 def get_competencia(competencia_id: int, db: Session = Depends(get_db), current_user: dict = Depends(require_any_auth_dep)):
     return svc_get_competencia(competencia_id, db)
+
+@competencias_router.get("/competencias/clase/{id_clase}")
+def get_competencias_por_clase(id_clase: int, db: Session = Depends(get_db), current_user: dict = Depends(require_any_auth_dep)):
+    """Obtiene todas las competencias asociadas a una clase específica con sus criterios de desempeño."""
+    return svc_get_competencias_por_clase(id_clase, db)
 
 @competencias_router.post("/competencias", response_model=CompetenciaResponse, status_code=201)
 async def create_competencia(

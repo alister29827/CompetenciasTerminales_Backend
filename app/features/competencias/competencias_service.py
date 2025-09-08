@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import os
 import json
 from fastapi import HTTPException, UploadFile
@@ -37,6 +38,56 @@ def get_competencia(competencia_id: int, db: Session):
     if not competencia:
         raise HTTPException(status_code=404, detail="Competencia no encontrada")
     return competencia
+
+
+def get_competencias_por_clase(id_clase: int, db: Session):
+    """Obtiene todas las competencias asociadas a una clase específica con sus criterios de desempeño."""
+    from app.models.clases_model import Clase
+    from app.models.curso_model import Curso
+    from app.models.curso_competencia_model import CursoCompetencia
+    from sqlalchemy.orm import joinedload
+    
+    # Verificar que la clase existe
+    clase = db.query(Clase).filter(Clase.id_clase == id_clase).first()
+    if not clase:
+        raise HTTPException(status_code=404, detail="Clase no encontrada")
+    
+    # Obtener competencias asociadas a la clase a través de curso, incluyendo criterios
+    competencias = (
+        db.query(CompetenciasModel)
+        .options(joinedload(CompetenciasModel.criterios))  # Cargar criterios junto con competencias
+        .join(CursoCompetencia, CompetenciasModel.id_competencia == CursoCompetencia.fk_competencia)
+        .join(Curso, CursoCompetencia.fk_curso == Curso.id_curso)
+        .join(Clase, Curso.id_curso == Clase.fk_curso)
+        .filter(Clase.id_clase == id_clase)
+        .distinct()  # Evitar duplicados
+        .all()
+    )
+    
+    # Forzar la carga de criterios y crear objetos explícitos para la serialización
+    result = []
+    for competencia in competencias:
+        # Forzar la carga de criterios
+        criterios = competencia.criterios
+        
+        # Crear un objeto dict que Pydantic pueda serializar fácilmente
+        comp_data = {
+            'id_competencia': competencia.id_competencia,
+            'codigo': competencia.codigo,
+            'nombre': competencia.nombre,
+            'tipo': competencia.tipo,
+            'criterios_desempeno': [
+                {
+                    'id_criterio': c.id_criterio,
+                    'fk_competencia': c.fk_competencia,
+                    'nombre': c.nombre
+                }
+                for c in criterios
+            ]
+        }
+        result.append(comp_data)
+    
+    return result
 
 
 async def create_competencia(nombre: str, tipo: str, codigo: str, descripcion: str, criterios_desempeno: str | None, file: UploadFile | None, db: Session):

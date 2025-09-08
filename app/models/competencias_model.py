@@ -12,7 +12,6 @@ class Competencia(Base):
     descripcion = Column(Text, nullable=True)
     documento_pdf = Column(String(255), nullable=True)
 
-    
     criterios = relationship(
         "CriterioDesempeno", 
         back_populates="competencia",

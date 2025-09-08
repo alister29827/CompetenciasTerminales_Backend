@@ -10,3 +10,4 @@ passlib[bcrypt]
 openpyxl
 reportlab
 pandas
+chardet

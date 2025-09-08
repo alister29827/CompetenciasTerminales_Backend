@@ -23,9 +23,19 @@ class CompetenciaResponse(BaseModel):
     id_competencia: int
     codigo: Optional[str]
     nombre: str
-    tipo: str
+    tipo: Optional[str] = None
     descripcion: Optional[str]
     documento_pdf: Optional[str] = None
+    criterios_desempeno: List['CriterioDesempenoResponse'] = []
+
+    class Config:
+        from_attributes = True
+
+class CompetenciaClaseResponse(BaseModel):
+    id_competencia: int
+    codigo: Optional[str]
+    nombre: str
+    tipo: Optional[str] = None
     criterios_desempeno: List['CriterioDesempenoResponse'] = []
 
     class Config:
