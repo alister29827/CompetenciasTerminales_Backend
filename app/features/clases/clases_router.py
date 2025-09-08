@@ -46,6 +46,7 @@ def crear_clase(clase: ClaseCreate, db: Session = Depends(get_db), current_user:
         'nombre_curso': curso.nombre if curso else '',
         'sede': curso.sede if curso else '',
         'nombre_docente': docente.nombre if docente else '',
+        'codigo_docente': docente.codigo_docente if docente else '',
         'fk_curso': nueva_clase.fk_curso,
         'fk_docente': nueva_clase.fk_docente,
         'codigo_docente': docente.codigo_docente if docente else '',
