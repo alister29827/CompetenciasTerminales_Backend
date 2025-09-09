@@ -14,3 +14,5 @@ class AlumnoInscritoResponse(BaseModel):
 class InscripcionesClaseResponse(BaseModel):
     clase: str
     alumnos_inscritos: List[AlumnoInscritoResponse]
+class InscripcionEstadoUpdate(BaseModel):
+    estado: str

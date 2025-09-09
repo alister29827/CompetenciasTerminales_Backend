@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from app.features.auth.decorators import require_supervisor_dep, require_any_auth_dep
-from app.features.inscripciones.inscripciones_schemas import InscripcionCreate, InscripcionesClaseResponse
+from app.features.inscripciones.inscripciones_schemas import InscripcionCreate, InscripcionesClaseResponse , InscripcionEstadoUpdate
 from app.features.inscripciones.inscripciones_service import crear_inscripcion, get_inscripciones_por_clase
 from app.models.alumno_model import Alumno
 from app.models.clases_model import Clase
@@ -8,6 +8,27 @@ from app.models.inscripcion_model import Inscripcion
 from app.db.session import SessionLocal
 
 inscripciones_router = APIRouter(prefix="/inscripciones", tags=["Inscripciones"])
+
+@inscripciones_router.put("/{id_alumno}/{id_clase}")
+def actualizar_estado_inscripcion(
+    id_alumno: int,
+    id_clase: int,
+    estado_update: InscripcionEstadoUpdate,
+    current_user: dict = Depends(require_supervisor_dep)
+):
+    from app.features.inscripciones.inscripciones_service import actualizar_estado_inscripcion_por_alumno_clase
+    actualizado = actualizar_estado_inscripcion_por_alumno_clase(id_alumno, id_clase, estado_update.estado)
+    if not actualizado:
+        raise HTTPException(status_code=404, detail="Inscripción no encontrada")
+    return {"msg": "Estado actualizado", "id_alumno": id_alumno, "id_clase": id_clase, "estado": estado_update.estado}
+
+@inscripciones_router.delete("/{id_alumno}/{id_clase}")
+def eliminar_inscripcion(id_alumno: int, id_clase: int, current_user: dict = Depends(require_supervisor_dep)):
+    from app.features.inscripciones.inscripciones_service import eliminar_inscripcion_por_alumno_clase
+    eliminado = eliminar_inscripcion_por_alumno_clase(id_alumno, id_clase)
+    if not eliminado:
+        raise HTTPException(status_code=404, detail="Inscripción no encontrada")
+    return {"msg": "Inscripción eliminada", "id_alumno": id_alumno, "id_clase": id_clase}
 
 @inscripciones_router.get("/clase/{id_clase}", response_model=InscripcionesClaseResponse)
 def get_inscripciones_clase(id_clase: int, current_user: dict = Depends(require_any_auth_dep)):
