@@ -22,13 +22,22 @@ class CompetenciaEvaluacionInfo(BaseModel):
     nombre: str
     tipo: str
 
+# --- Esquema para los criterios con sus notas ---
+class CriterioConNota(BaseModel):
+    id_criterio: int
+    nombre: str
+    puntuacion: int
+    nivel: str
+    comentario: Optional[str] = None
+
 class AlumnoEvaluadoResponse(BaseModel):
     id_alumno: int
     nombre_alumno: Optional[str]
     codigo_alumno: Optional[str]
     estado: Optional[str]
     competencia: CompetenciaEvaluacionInfo
-    criterios: List[str]
+    criterios: List[str]  # Para compatibilidad hacia atrás
+    criterios_detallados: List[CriterioConNota]  # Nueva información detallada
     nota: Optional[float]
     nivel_logro: Optional[str]
     comentario: Optional[str]

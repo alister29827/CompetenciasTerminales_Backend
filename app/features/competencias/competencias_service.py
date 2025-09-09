@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 import os
 import json
+import re
+import unicodedata
+from datetime import datetime
 from fastapi import HTTPException, UploadFile
 from sqlalchemy.orm import Session
 from fastapi.responses import FileResponse
@@ -10,6 +13,52 @@ from app.models.criterios_desempeno_model import CriterioDesempeno
 # --- CONFIGURACIÓN DE DIRECTORIO ESTÁTICO ---
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "static", "competencias")
 os.makedirs(STATIC_DIR, exist_ok=True)
+
+
+# --- FUNCIÓN AUXILIAR PARA SANITIZAR NOMBRES DE ARCHIVOS ---
+def _sanitize_filename(filename: str | None, competencia_id: int) -> str:
+    """
+    Sanitiza el nombre de archivo para que sea seguro para el sistema de archivos,
+    pero manteniendo la mayor parte del nombre original posible.
+    """
+    if not filename:
+        return f"{competencia_id}_archivo_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
+    
+    # Separar nombre y extensión
+    name, ext = os.path.splitext(filename)
+    if not ext:
+        ext = '.pdf'  # Extensión por defecto si no tiene
+    
+    # Normalizar caracteres Unicode pero preservar caracteres acentuados
+    name = unicodedata.normalize('NFC', name)  # Usar NFC en lugar de NFKD para preservar acentos
+    
+    # Remover solo caracteres que son problemáticos para el sistema de archivos
+    # Mantener Unicode válido incluyendo acentos
+    forbidden_chars = '<>:"/\\|?*'
+    for char in forbidden_chars:
+        name = name.replace(char, '_')
+    
+    # Remover caracteres de control (0x00-0x1f)
+    name = re.sub(r'[\x00-\x1f]', '', name)
+    
+    # Limitar longitud pero mantener información importante
+    max_length = 200  # Dejar espacio para el ID y extensión
+    if len(name) > max_length:
+        # Mantener el inicio y final del nombre
+        middle_cut = max_length - 20
+        name = name[:middle_cut//2] + "..." + name[-(middle_cut//2):]
+    
+    # Limpiar espacios múltiples y al inicio/final
+    name = re.sub(r'\s+', ' ', name.strip())
+    
+    # Si después de la sanitización no queda nada útil, usar un nombre por defecto
+    if not name or name.isspace():
+        name = f"archivo_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    
+    # Construir nombre final con ID y extensión
+    safe_filename = f"{competencia_id}_{name}{ext}"
+    
+    return safe_filename
 
 
 # --- FUNCIÓN AUXILIAR PARA PROCESAR CRITERIOS ---
@@ -43,8 +92,7 @@ def get_competencia(competencia_id: int, db: Session):
 def get_competencias_por_clase(id_clase: int, db: Session):
     """Obtiene todas las competencias asociadas a una clase específica con sus criterios de desempeño."""
     from app.models.clases_model import Clase
-    from app.models.curso_model import Curso
-    from app.models.curso_competencia_model import CursoCompetencia
+    from app.models.evaluaciones_model import Evaluacion
     from sqlalchemy.orm import joinedload
     
     # Verificar que la clase existe
@@ -52,17 +100,32 @@ def get_competencias_por_clase(id_clase: int, db: Session):
     if not clase:
         raise HTTPException(status_code=404, detail="Clase no encontrada")
     
-    # Obtener competencias asociadas a la clase a través de curso, incluyendo criterios
+    # Obtener competencias que tienen evaluaciones en esta clase
+    # Esto nos da las competencias que realmente se están usando en la clase
     competencias = (
         db.query(CompetenciasModel)
         .options(joinedload(CompetenciasModel.criterios))  # Cargar criterios junto con competencias
-        .join(CursoCompetencia, CompetenciasModel.id_competencia == CursoCompetencia.fk_competencia)
-        .join(Curso, CursoCompetencia.fk_curso == Curso.id_curso)
-        .join(Clase, Curso.id_curso == Clase.fk_curso)
-        .filter(Clase.id_clase == id_clase)
+        .join(Evaluacion, CompetenciasModel.id_competencia == Evaluacion.fk_competencia)
+        .filter(Evaluacion.fk_clase == id_clase)
         .distinct()  # Evitar duplicados
         .all()
     )
+    
+    # Si no hay evaluaciones, intentar buscar por curso_competencia como respaldo
+    if not competencias:
+        from app.models.curso_model import Curso
+        from app.models.curso_competencia_model import CursoCompetencia
+        
+        competencias = (
+            db.query(CompetenciasModel)
+            .options(joinedload(CompetenciasModel.criterios))
+            .join(CursoCompetencia, CompetenciasModel.id_competencia == CursoCompetencia.fk_competencia)
+            .join(Curso, CursoCompetencia.fk_curso == Curso.id_curso)
+            .join(Clase, Curso.id_curso == Clase.fk_curso)
+            .filter(Clase.id_clase == id_clase)
+            .distinct()
+            .all()
+        )
     
     # Forzar la carga de criterios y crear objetos explícitos para la serialización
     result = []
@@ -115,11 +178,28 @@ async def create_competencia(nombre: str, tipo: str, codigo: str, descripcion: s
 
         # 3. Guardar el archivo PDF si se proporciona
         if file:
-            filename = f"{nueva_competencia.id_competencia}_{file.filename}"
+            filename = _sanitize_filename(file.filename, nueva_competencia.id_competencia)
             file_path = os.path.join(STATIC_DIR, filename)
-            with open(file_path, "wb") as buffer:
-                buffer.write(await file.read())
-            nueva_competencia.documento_pdf = f"competencias/{filename}"
+            
+            # Crear el directorio si no existe
+            os.makedirs(os.path.dirname(file_path), exist_ok=True)
+            
+            try:
+                # Escribir archivo binario directamente (sin encoding)
+                with open(file_path, "wb") as buffer:
+                    content = await file.read()
+                    buffer.write(content)
+                nueva_competencia.documento_pdf = f"competencias/{filename}"
+            except UnicodeEncodeError as unicode_error:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Error de codificación en el nombre del archivo: {str(unicode_error)}"
+                )
+            except Exception as file_error:
+                raise HTTPException(
+                    status_code=500, 
+                    detail=f"Error al guardar el archivo: {str(file_error)}"
+                )
 
         # 4. Confirmar todos los cambios en la base de datos
         db.commit()
@@ -159,11 +239,28 @@ async def update_competencia(competencia_id: int, nombre: str, tipo: str, codigo
 
         # 3. Actualizar el archivo PDF si se proporciona uno nuevo
         if file:
-            filename = f"{competencia_id}_{file.filename}"
+            filename = _sanitize_filename(file.filename, competencia_id)
             file_path = os.path.join(STATIC_DIR, filename)
-            with open(file_path, "wb") as buffer:
-                buffer.write(await file.read())
-            competencia_db.documento_pdf = f"competencias/{filename}"
+            
+            # Crear el directorio si no existe
+            os.makedirs(os.path.dirname(file_path), exist_ok=True)
+            
+            try:
+                # Escribir archivo binario directamente (sin encoding)
+                with open(file_path, "wb") as buffer:
+                    content = await file.read()
+                    buffer.write(content)
+                competencia_db.documento_pdf = f"competencias/{filename}"
+            except UnicodeEncodeError as unicode_error:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Error de codificación en el nombre del archivo: {str(unicode_error)}"
+                )
+            except Exception as file_error:
+                raise HTTPException(
+                    status_code=500, 
+                    detail=f"Error al guardar el archivo: {str(file_error)}"
+                )
 
         # 4. Confirmar todos los cambios
         db.commit()
