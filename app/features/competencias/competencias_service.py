@@ -90,9 +90,10 @@ def get_competencia(competencia_id: int, db: Session):
 
 
 def get_competencias_por_clase(id_clase: int, db: Session):
-    """Obtiene todas las competencias asociadas a una clase específica con sus criterios de desempeño."""
+    """Obtiene todas las competencias asociadas a una clase específica a través del curso con sus criterios de desempeño."""
     from app.models.clases_model import Clase
-    from app.models.evaluaciones_model import Evaluacion
+    from app.models.curso_model import Curso
+    from app.models.curso_competencia_model import CursoCompetencia
     from sqlalchemy.orm import joinedload
     
     # Verificar que la clase existe
@@ -100,32 +101,18 @@ def get_competencias_por_clase(id_clase: int, db: Session):
     if not clase:
         raise HTTPException(status_code=404, detail="Clase no encontrada")
     
-    # Obtener competencias que tienen evaluaciones en esta clase
-    # Esto nos da las competencias que realmente se están usando en la clase
+    # Obtener competencias asignadas al curso de la clase a través de curso_competencia
+    # Esta es la relación correcta: Clase → Curso → CursoCompetencia → Competencias
     competencias = (
         db.query(CompetenciasModel)
-        .options(joinedload(CompetenciasModel.criterios))  # Cargar criterios junto con competencias
-        .join(Evaluacion, CompetenciasModel.id_competencia == Evaluacion.fk_competencia)
-        .filter(Evaluacion.fk_clase == id_clase)
-        .distinct()  # Evitar duplicados
+        .options(joinedload(CompetenciasModel.criterios))
+        .join(CursoCompetencia, CompetenciasModel.id_competencia == CursoCompetencia.fk_competencia)
+        .join(Curso, CursoCompetencia.fk_curso == Curso.id_curso)
+        .join(Clase, Curso.id_curso == Clase.fk_curso)
+        .filter(Clase.id_clase == id_clase)
+        .distinct()
         .all()
     )
-    
-    # Si no hay evaluaciones, intentar buscar por curso_competencia como respaldo
-    if not competencias:
-        from app.models.curso_model import Curso
-        from app.models.curso_competencia_model import CursoCompetencia
-        
-        competencias = (
-            db.query(CompetenciasModel)
-            .options(joinedload(CompetenciasModel.criterios))
-            .join(CursoCompetencia, CompetenciasModel.id_competencia == CursoCompetencia.fk_competencia)
-            .join(Curso, CursoCompetencia.fk_curso == Curso.id_curso)
-            .join(Clase, Curso.id_curso == Clase.fk_curso)
-            .filter(Clase.id_clase == id_clase)
-            .distinct()
-            .all()
-        )
     
     # Forzar la carga de criterios y crear objetos explícitos para la serialización
     result = []
