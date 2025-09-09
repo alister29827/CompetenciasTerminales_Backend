@@ -12,6 +12,28 @@ def crear_inscripcion(fk_alumno: int, fk_clase: int):
     db.close()
     return nueva
 
+def actualizar_estado_inscripcion_por_alumno_clase(id_alumno: int, id_clase: int, nuevo_estado: str):
+    db = SessionLocal()
+    insc = db.query(Inscripcion).filter_by(fk_alumno=id_alumno, fk_clase=id_clase).first()
+    if not insc:
+        db.close()
+        return False
+    insc.estado = nuevo_estado
+    db.commit()
+    db.close()
+    return True
+
+def eliminar_inscripcion_por_alumno_clase(id_alumno: int, id_clase: int):
+    db = SessionLocal()
+    insc = db.query(Inscripcion).filter_by(fk_alumno=id_alumno, fk_clase=id_clase).first()
+    if not insc:
+        db.close()
+        return False
+    db.delete(insc)
+    db.commit()
+    db.close()
+    return True
+
 def get_inscripciones_por_clase(id_clase: int):
     """Obtiene todas las inscripciones de una clase con información de los alumnos."""
     db = SessionLocal()

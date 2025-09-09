@@ -79,7 +79,11 @@ def crear_alumnos_e_inscribir(db: Session, alumnos_data: list[AlumnoCreate], id_
         # Verificar si ya está inscrito en la clase
         inscripcion_existente = db.query(Inscripcion).filter_by(fk_alumno=alumno.id_alumno, fk_clase=id_clase).first()
         if not inscripcion_existente:
-            inscripcion = Inscripcion(fk_alumno=alumno.id_alumno, fk_clase=id_clase)
+            inscripcion = Inscripcion(
+                fk_alumno=alumno.id_alumno,
+                fk_clase=id_clase,
+                estado=alumno.estado  # Estado inicial igual al del alumno
+            )
             db.add(inscripcion)
 
         alumnos_creados.append(alumno)
