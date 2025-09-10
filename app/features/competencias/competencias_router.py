@@ -1,4 +1,3 @@
-
 from webbrowser import get
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Response
 from sqlalchemy.orm import Session
@@ -30,16 +29,29 @@ def get_competencia(competencia_id: int, db: Session = Depends(get_db), current_
         return svc_get_competencia(competencia_id, db)
 
 
+
 @competencias_router.get("/competencias/pdf/{competencia_id}")
 def descargar_pdf_competencia(competencia_id: int, db: Session = Depends(get_db)):
-    from .competencias_service import get_competencia
-    comp = get_competencia(competencia_id, db)
-    static_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "static")
-    file_path = os.path.join(static_dir, comp.documento_pdf)
+    from app.models import Competencia as CompetenciasModel
+    comp = db.query(CompetenciasModel).filter(CompetenciasModel.id_competencia == competencia_id).first()
+    print(f"[LOG] Buscando competencia con ID: {competencia_id}")
+    if not comp:
+        print(f"[ERROR] No se encontró la competencia con ID: {competencia_id}")
+        raise HTTPException(status_code=404, detail="Competencia no encontrada")
+    print(f"[LOG] documento_pdf en BD: {comp.documento_pdf}")
+    static_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "static/competencias")
+    print(f"[LOG] static_dir: {static_dir}")
+    if not comp.documento_pdf:
+        print(f"[ERROR] La competencia no tiene documento_pdf asociado.")
+        raise HTTPException(status_code=404, detail="La competencia no tiene un documento PDF asociado.")
+    file_path = os.path.join(static_dir, os.path.basename(comp.documento_pdf))
+    print(f"[LOG] Ruta completa del archivo: {file_path}")
     if not os.path.exists(file_path):
+        print(f"[ERROR] El archivo PDF no existe en el servidor: {file_path}")
         raise HTTPException(status_code=404, detail="El archivo PDF no existe en el servidor.")
     filename = os.path.basename(file_path)
-    return FileResponse(file_path, media_type="application/pdf", filename=filename)
+    print(f"[LOG] Archivo encontrado, enviando: {filename}")
+    return FileResponse(file_path, media_type="application/pdf")
 
 @competencias_router.get("/competencias/pdfinfo/{competencia_id}")
 def info_pdf_competencia(competencia_id: int, db: Session = Depends(get_db)):
