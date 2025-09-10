@@ -1,6 +1,6 @@
 
 from webbrowser import get
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Response
 from sqlalchemy.orm import Session
 from typing import List
 import os
@@ -27,7 +27,26 @@ def get_competencias(db: Session = Depends(get_db), current_user: dict = Depends
 
 @competencias_router.get("/competencias/{competencia_id}", response_model=CompetenciaResponse)
 def get_competencia(competencia_id: int, db: Session = Depends(get_db), current_user: dict = Depends(require_any_auth_dep)):
-    return svc_get_competencia(competencia_id, db)
+        return svc_get_competencia(competencia_id, db)
+
+
+@competencias_router.get("/competencias/pdf/{competencia_id}")
+def descargar_pdf_competencia(competencia_id: int, db: Session = Depends(get_db)):
+    from .competencias_service import get_competencia
+    comp = get_competencia(competencia_id, db)
+    static_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "static")
+    file_path = os.path.join(static_dir, comp.documento_pdf)
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="El archivo PDF no existe en el servidor.")
+    filename = os.path.basename(file_path)
+    return FileResponse(file_path, media_type="application/pdf", filename=filename)
+
+@competencias_router.get("/competencias/pdfinfo/{competencia_id}")
+def info_pdf_competencia(competencia_id: int, db: Session = Depends(get_db)):
+    from .competencias_service import get_competencia
+    comp = get_competencia(competencia_id, db)
+    return {"id": competencia_id, "documento_pdf": comp.documento_pdf}
+
 
 @competencias_router.get("/competencias/clase/{id_clase}")
 def get_competencias_por_clase(id_clase: int, db: Session = Depends(get_db), current_user: dict = Depends(require_any_auth_dep)):

@@ -77,16 +77,63 @@ def _parse_criterios(criterios_data: str | None) -> list[str]:
 
 # --- OPERACIONES CRUD ---
 def get_competencias(db: Session):
-    """Obtiene todas las competencias."""
-    return db.query(CompetenciasModel).all()
+    """Obtiene todas las competencias y las prepara para el frontend."""
+    competencias = db.query(CompetenciasModel).all()
+    from .competencias_schemas import CompetenciaResponse, CriterioDesempenoResponse
+    result = []
+    for comp in competencias:
+        criterios = getattr(comp, "criterios", [])
+        criterios_list = [
+            CriterioDesempenoResponse(
+                id_criterio=c.id_criterio,
+                fk_competencia=c.fk_competencia,
+                nombre=c.nombre
+            ) for c in criterios
+        ]
+        if comp.documento_pdf:
+            pdf_url = f"/api/competencias/pdf/{comp.id_competencia}"
+        else:
+            pdf_url = None
+        result.append(CompetenciaResponse(
+            id_competencia=comp.id_competencia,
+            codigo=comp.codigo,
+            nombre=comp.nombre,
+            tipo=comp.tipo,
+            descripcion=comp.descripcion,
+            documento_pdf=pdf_url,
+            criterios_desempeno=criterios_list
+        ))
+    return result
 
 
 def get_competencia(competencia_id: int, db: Session):
-    """Obtiene una competencia por su ID."""
-    competencia = db.query(CompetenciasModel).filter(CompetenciasModel.id_competencia == competencia_id).first()
-    if not competencia:
+    """Obtiene una competencia por su ID y la prepara para el frontend."""
+    from .competencias_schemas import CompetenciaResponse, CriterioDesempenoResponse
+    comp = db.query(CompetenciasModel).filter(CompetenciasModel.id_competencia == competencia_id).first()
+    if not comp:
         raise HTTPException(status_code=404, detail="Competencia no encontrada")
-    return competencia
+    criterios = getattr(comp, "criterios", [])
+    criterios_list = [
+        CriterioDesempenoResponse(
+            id_criterio=c.id_criterio,
+            fk_competencia=c.fk_competencia,
+            nombre=c.nombre
+        ) for c in criterios
+    ]
+    # Si existe documento_pdf, devolver la URL accesible para el frontend
+    if comp.documento_pdf:
+        pdf_url = f"/api/competencias/pdf/{comp.id_competencia}"
+    else:
+        pdf_url = None
+    return CompetenciaResponse(
+        id_competencia=comp.id_competencia,
+        codigo=comp.codigo,
+        nombre=comp.nombre,
+        tipo=comp.tipo,
+        descripcion=comp.descripcion,
+        documento_pdf=pdf_url,
+        criterios_desempeno=criterios_list
+    )
 
 
 def get_competencias_por_clase(id_clase: int, db: Session):
@@ -262,14 +309,14 @@ async def update_competencia(competencia_id: int, nombre: str, tipo: str, codigo
 
 def delete_competencia(competencia_id: int, db: Session):
     """Elimina una competencia (los criterios se borran en cascada gracias a la relación)."""
-    competencia = get_competencia(competencia_id, db) # Reutiliza la función para obtener y verificar
-    
+    competencia = db.query(CompetenciasModel).filter(CompetenciasModel.id_competencia == competencia_id).first()
+    if not competencia:
+        raise HTTPException(status_code=404, detail="Competencia no encontrada")
     # Opcional: Eliminar el archivo físico si existe
     if competencia.documento_pdf:
         file_path = os.path.join(os.path.dirname(STATIC_DIR), competencia.documento_pdf)
         if os.path.exists(file_path):
             os.remove(file_path)
-
     db.delete(competencia)
     db.commit()
     return {"detail": "Competencia eliminada exitosamente"}
@@ -277,15 +324,11 @@ def delete_competencia(competencia_id: int, db: Session):
 
 def get_competencia_pdf(competencia_id: int, db: Session):
     """Obtiene y sirve el archivo PDF de una competencia."""
-    competencia = get_competencia(competencia_id, db)
-    
-    if not competencia.documento_pdf:
+    competencia = db.query(CompetenciasModel).filter(CompetenciasModel.id_competencia == competencia_id).first()
+    if not competencia or not competencia.documento_pdf:
         raise HTTPException(status_code=404, detail="La competencia no tiene un documento PDF asociado.")
-    
-    # Construye la ruta absoluta al archivo
-    file_path = os.path.join(os.path.dirname(STATIC_DIR), competencia.documento_pdf)
-    
+    # Construye la ruta absoluta al archivo PDF
+    file_path = os.path.join(STATIC_DIR, os.path.basename(competencia.documento_pdf))
     if not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="El archivo PDF no existe en el servidor.")
-        
     return FileResponse(file_path, media_type="application/pdf", filename=os.path.basename(file_path))

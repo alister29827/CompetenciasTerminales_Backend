@@ -12,12 +12,12 @@ class CompetenciaBase(BaseModel):
     )
     descripcion: Optional[str] = None
     documento_pdf: Optional[str] = None
-    criterios_desempeno: Optional[List[str]] = Field(default=None, description="Lista de criterios de desempeño (solo nombres)")
+    criterios_desempeno: Optional[List['CriterioDesempenoResponse']] = Field(default=None, description="Lista de criterios de desempeño")
 
 class CompetenciaCreate(CompetenciaBase):
     nombre: str
     tipo: Optional[str]
-    criterios_desempeno: Optional[List[str]] = Field(default=None, description="Lista de criterios de desempeño (solo nombres)")
+    criterios_desempeno: Optional[List['CriterioDesempenoResponse']] = Field(default=None, description="Lista de criterios de desempeño")
 
 class CompetenciaResponse(BaseModel):
     id_competencia: int
