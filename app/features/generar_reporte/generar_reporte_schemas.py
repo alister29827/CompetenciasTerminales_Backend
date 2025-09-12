@@ -6,11 +6,13 @@ from typing import List, Optional
 # Esquema para datos de evaluación simplificado
 class EvaluacionClase(BaseModel):
     id_evaluacion: int
+    id_alumno: int
     nombre_estudiante: str
     codigo_estudiante: str
     comentario: str = None
     nombre_competencia: str
     id_competencia: int
+    tipo_competencia: str = None
     nota: float = None
     nivel_logro: str = None
     nombre_docente: str = None

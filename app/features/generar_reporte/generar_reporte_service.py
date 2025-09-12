@@ -24,11 +24,13 @@ def listar_evaluaciones_por_clase(id_clase: int) -> List[EvaluacionClase]:
         # Obtener todas las evaluaciones de los alumnos inscritos en la clase
         evaluaciones = db.query(
             Evaluacion.id_evaluacion,
+            Alumno.id_alumno,
             Alumno.nombres.label('nombre_estudiante'),
             Alumno.codigo.label('codigo_estudiante'),
             Evaluacion.comentario,
             Competencia.nombre.label('nombre_competencia'),
             Competencia.id_competencia,
+            Competencia.tipo.label('tipo_competencia'),
             Evaluacion.nota_final_competencia.label('nota'),
             Evaluacion.nivel_logro,
             Usuario.nombre.label('nombre_docente')
@@ -41,7 +43,8 @@ def listar_evaluaciones_por_clase(id_clase: int) -> List[EvaluacionClase]:
         ).outerjoin(
             Usuario, Evaluacion.fk_docente_evaluador == Usuario.id_usuario
         ).filter(
-            Inscripcion.fk_clase == id_clase
+                Inscripcion.fk_clase == id_clase,
+                Evaluacion.fk_clase == id_clase
         ).all()
         
         if not evaluaciones:
@@ -50,11 +53,13 @@ def listar_evaluaciones_por_clase(id_clase: int) -> List[EvaluacionClase]:
         return [
             EvaluacionClase(
                 id_evaluacion=eval.id_evaluacion,
+                id_alumno=eval.id_alumno,
                 nombre_estudiante=eval.nombre_estudiante,
                 codigo_estudiante=eval.codigo_estudiante,
                 comentario=eval.comentario,
                 nombre_competencia=eval.nombre_competencia,
                 id_competencia=eval.id_competencia,
+                tipo_competencia=eval.tipo_competencia,
                 nota=eval.nota,
                 nivel_logro=eval.nivel_logro,
                 nombre_docente=eval.nombre_docente
