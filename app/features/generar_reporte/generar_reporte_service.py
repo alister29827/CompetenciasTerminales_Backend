@@ -1,4 +1,39 @@
 from fastapi import HTTPException
+from typing import List
+import io
+import zipfile
+from app.db.session import SessionLocal
+from app.models.evaluaciones_model import Evaluacion
+from app.models.alumno_model import Alumno
+from app.models.competencias_model import Competencia
+from app.models.clases_model import Clase
+from app.models.curso_model import Curso
+from app.models.inscripcion_model import Inscripcion
+from app.models.usuarios_model import Usuario
+from app.models.generar_reportes_model import SesionEvaluacion, DetalleSesionEvaluacion
+from app.features.generar_reporte.generar_reporte_schemas import (
+    EvaluacionClase,
+    GenerarReporteRequest,
+    ReporteGeneradoResponse
+)
+
+def generar_zip_excel_sesiones(ids_sesion: List[int]) -> bytes:
+    """
+    Genera un archivo ZIP con los reportes Excel de las sesiones indicadas
+    """
+    from app.features.generar_reporte.crear_reportes import crear_excel_editable
+
+    zip_buffer = io.BytesIO()
+    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zipf:
+        for id_sesion in ids_sesion:
+            reporte = obtener_detalle_reporte(id_sesion)
+            excel_buffer = crear_excel_editable(reporte)
+            fecha_str = reporte.fecha_reporte.strftime("%Y%m%d")
+            filename = f"Evaluaciones_NRC_{reporte.nrc}_{fecha_str}_sesion{id_sesion}.xlsx"
+            zipf.writestr(filename, excel_buffer.getvalue())
+    zip_buffer.seek(0)
+    return zip_buffer.getvalue()
+from fastapi import HTTPException
 from app.db.session import SessionLocal
 from app.models.evaluaciones_model import Evaluacion
 from app.models.alumno_model import Alumno
@@ -92,6 +127,7 @@ def generar_reporte_evaluaciones(request: GenerarReporteRequest) -> ReporteGener
         # Obtener las evaluaciones seleccionadas
         evaluaciones_seleccionadas = db.query(
             Evaluacion.id_evaluacion,
+            Alumno.id_alumno,
             Alumno.nombres.label('nombre_estudiante'),
             Alumno.codigo.label('codigo_estudiante'),
             Evaluacion.comentario,
@@ -134,6 +170,7 @@ def generar_reporte_evaluaciones(request: GenerarReporteRequest) -> ReporteGener
             evaluaciones_reporte.append(
                 EvaluacionClase(
                     id_evaluacion=eval.id_evaluacion,
+                    id_alumno=eval.id_alumno,
                     nombre_estudiante=eval.nombre_estudiante,
                     codigo_estudiante=eval.codigo_estudiante,
                     comentario=eval.comentario,
@@ -186,17 +223,20 @@ def obtener_reportes_generados(id_clase: int = None) -> List[dict]:
             query = query.filter(SesionEvaluacion.fk_clase == id_clase)
         
         sesiones = query.order_by(SesionEvaluacion.fecha_evaluacion.desc()).all()
-        
-        return [
-            {
-                "id_sesion": sesion.id_sesion,
-                "fecha_evaluacion": sesion.fecha_evaluacion,
-                "hora_inicio": sesion.hora_inicio,
-                "hora_fin": sesion.hora_fin,
-                "nrc": sesion.nrc,
-                "nombre_curso": sesion.nombre_curso
-            } for sesion in sesiones
-        ]
+
+        # Para cada sesión, obtener el detalle completo usando obtener_detalle_reporte
+        reportes_completos = []
+        for sesion in sesiones:
+            detalle = obtener_detalle_reporte(sesion.id_sesion)
+            # Agregar el id_sesion al objeto de respuesta
+            if isinstance(detalle, ReporteGeneradoResponse):
+                detalle_dict = detalle.dict()
+                detalle_dict["id_sesion"] = sesion.id_sesion
+                reportes_completos.append(detalle_dict)
+            else:
+                # Si por alguna razón no es el tipo esperado, agregar como está
+                reportes_completos.append(detalle)
+        return reportes_completos
     
     finally:
         db.close()
@@ -230,11 +270,13 @@ def obtener_detalle_reporte(id_sesion: int) -> dict:
         # Obtener la evaluación asociada a esta sesión
         evaluacion = db.query(
             Evaluacion.id_evaluacion,
+            Alumno.id_alumno,
             Alumno.nombres.label('nombre_estudiante'),
             Alumno.codigo.label('codigo_estudiante'),
             Evaluacion.comentario,
             Competencia.nombre.label('nombre_competencia'),
             Competencia.id_competencia,
+            Competencia.tipo.label('tipo_competencia'),
             Evaluacion.nota_final_competencia.label('nota'),
             Evaluacion.nivel_logro,
             Usuario.nombre.label('nombre_docente')
@@ -255,11 +297,13 @@ def obtener_detalle_reporte(id_sesion: int) -> dict:
             evaluaciones.append(
                 EvaluacionClase(
                     id_evaluacion=evaluacion.id_evaluacion,
+                    id_alumno=evaluacion.id_alumno,
                     nombre_estudiante=evaluacion.nombre_estudiante,
                     codigo_estudiante=evaluacion.codigo_estudiante,
                     comentario=evaluacion.comentario,
                     nombre_competencia=evaluacion.nombre_competencia,
                     id_competencia=evaluacion.id_competencia,
+                    tipo_competencia=evaluacion.tipo_competencia,
                     nota=evaluacion.nota,
                     nivel_logro=evaluacion.nivel_logro,
                     nombre_docente=evaluacion.nombre_docente

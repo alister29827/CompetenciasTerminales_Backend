@@ -11,3 +11,4 @@ openpyxl
 pandas
 chardet
 reportlab==4.4.3
+zipfile36
