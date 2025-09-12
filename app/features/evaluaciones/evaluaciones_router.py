@@ -60,7 +60,8 @@ def listar_alumnos_evaluados_por_clase(id_clase: int, db: Session = Depends(get_
 class ActualizarEvaluacionRequest(BaseModel):
     id_clase: int = Field(..., description="ID de la clase")
     id_alumno: int = Field(..., description="ID del alumno")
-    notas: List[float] = Field(..., description="Lista de notas por criterio")
+    id_competencia: int = Field(..., description="ID de la competencia que se está evaluando") # <-- CAMBIO AÑADIDO AQUÍ
+    notas: List[Optional[float]] = Field(..., description="Lista de notas por criterio, puede incluir nulls")
     comentario: Optional[str] = Field("", description="Comentario opcional")
 
 @evaluaciones_router.put("/actualizar-evaluacion")

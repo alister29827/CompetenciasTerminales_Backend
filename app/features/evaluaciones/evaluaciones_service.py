@@ -1,6 +1,6 @@
 from fastapi import HTTPException
 from datetime import date
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from sqlalchemy.orm import Session
 from app.models.clases_model import Clase
 from app.models.inscripcion_model import Inscripcion
@@ -199,9 +199,10 @@ def listar_alumnos_evaluados_por_clase_service(db: Session, id_clase: int) -> Di
                 None
             )
             
-            if resultado:
-            
-                puntuacion = resultado.puntuacion
+            puntuacion = resultado.puntuacion if resultado else None
+            nivel = "Sin evaluar"
+
+            if puntuacion is not None:
                 if puntuacion >= 18:
                     nivel = "Logro destacado"
                 elif 13 <= puntuacion <= 17:
@@ -210,22 +211,14 @@ def listar_alumnos_evaluados_por_clase_service(db: Session, id_clase: int) -> Di
                     nivel = "En proceso"
                 else:
                     nivel = "En inicio"
-                
-                criterios_detallados.append({
-                    "id_criterio": criterio.id_criterio,
-                    "nombre": criterio.nombre,
-                    "puntuacion": puntuacion,
-                    "nivel": nivel,
-                    "comentario": None  
-                })
-            else:
-                criterios_detallados.append({
-                    "id_criterio": criterio.id_criterio,
-                    "nombre": criterio.nombre,
-                    "puntuacion": 0,
-                    "nivel": "Sin evaluar",
-                    "comentario": None
-                })
+            
+            criterios_detallados.append({
+                "id_criterio": criterio.id_criterio,
+                "nombre": criterio.nombre,
+                "puntuacion": puntuacion,
+                "nivel": nivel,
+                "comentario": None  
+            })
         
         alumnos_evaluados.append({
             "id_alumno": ev.fk_alumno,
@@ -233,43 +226,80 @@ def listar_alumnos_evaluados_por_clase_service(db: Session, id_clase: int) -> Di
             "codigo_alumno": alumno.codigo if alumno else None,
             "estado": alumno.estado if alumno else None,
             "competencia": competencia_info,
-            "criterios": criterios_nombres,  # Para compatibilidad hacia atrás
-            "criterios_detallados": criterios_detallados,  # Nueva información detallada
+            "criterios": criterios_nombres,
+            "criterios_detallados": criterios_detallados,
             "nota": ev.nota_final_competencia,
             "nivel_logro": ev.nivel_logro,
             "comentario": ev.comentario
         })
         
     return {
-        "clase": nombre_clase,
+        "clase": {"nrc": nombre_clase, "id_clase": id_clase}, # Estructura más completa para el frontend
         "alumnos_evaluados": alumnos_evaluados
     }
 
 
 def actualizar_evaluacion_service(db: Session, data) -> Dict[str, Any]:
-    """Actualiza la nota y comentario de una evaluación existente."""
-    evaluacion = db.query(Evaluacion).filter_by(fk_clase=data.id_clase, fk_alumno=data.id_alumno).first()
+    """Actualiza la nota de cada criterio, el comentario y la nota final de una evaluación existente."""
+    
+    # 1. Encontrar la evaluación principal usando también la competencia
+    evaluacion = db.query(Evaluacion).filter_by(
+        fk_clase=data.id_clase, 
+        fk_alumno=data.id_alumno,
+        fk_competencia=data.id_competencia
+    ).first()
+
     if not evaluacion:
-        raise HTTPException(status_code=404, detail="Evaluación no encontrada para ese alumno y clase")
+        raise HTTPException(status_code=404, detail="Evaluación no encontrada para ese alumno, clase y competencia")
     
-    if not data.notas or len(data.notas) == 0:
-        raise HTTPException(status_code=400, detail="Debes enviar al menos una nota")
+    # 2. Obtener los criterios que pertenecen a esa competencia
+    criterios = db.query(CriterioDesempeno).filter_by(fk_competencia=data.id_competencia).order_by(CriterioDesempeno.id_criterio).all()
     
-    nota_final = round(sum(data.notas) / len(data.notas))
+    if len(data.notas) != len(criterios):
+        raise HTTPException(status_code=400, detail=f"Se esperaban {len(criterios)} notas, pero se recibieron {len(data.notas)}")
+
+    # 3. Actualizar la puntuación de cada criterio en la tabla ResultadoEvaluacion
+    for i, criterio in enumerate(criterios):
+        resultado_criterio = db.query(ResultadoEvaluacion).filter_by(
+            fk_evaluacion=evaluacion.id_evaluacion,
+            fk_criterio=criterio.id_criterio
+        ).first()
+        
+        # Si ya existe un resultado para ese criterio, se actualiza. Si no, se crea.
+        if resultado_criterio:
+            resultado_criterio.puntuacion = data.notas[i]
+        else:
+            nuevo_resultado = ResultadoEvaluacion(
+                fk_evaluacion=evaluacion.id_evaluacion,
+                fk_criterio=criterio.id_criterio,
+                puntuacion=data.notas[i]
+            )
+            db.add(nuevo_resultado)
+            
+    # 4. Calcular y actualizar la nota final y el comentario en la tabla Evaluacion
+    # Filtramos por si alguna nota es None (el frontend puede enviar campos vacíos como null)
+    notas_validas = [nota for nota in data.notas if nota is not None]
+    if not notas_validas: # Si todas las notas son null, la nota final es null
+        nota_final = None
+        evaluacion.nivel_logro = None
+    else:
+        nota_final = round(sum(notas_validas) / len(notas_validas))
+        # 5. Actualizar el nivel de logro basado en la nueva nota final
+        if 16 <= nota_final <= 20:
+            evaluacion.nivel_logro = "DESTACADO"
+        elif 11 <= nota_final <= 15:
+            evaluacion.nivel_logro = "ACEPTABLE"
+        elif 0 <= nota_final <= 10:
+            evaluacion.nivel_logro = "ELEMENTAL"
+
+
     evaluacion.nota_final_competencia = nota_final
     evaluacion.comentario = data.comentario or ""
+    evaluacion.fecha_evaluacion = date.today() # Actualizamos la fecha de la última modificación
     
-    # Actualizar nivel de logro
-    if nota_final >= 18:
-        evaluacion.nivel_logro = "Excelente"
-    elif 13 <= nota_final <= 17:
-        evaluacion.nivel_logro = "Bueno"
-    elif 8 <= nota_final <= 12:
-        evaluacion.nivel_logro = "Regular"
-    else:
-        evaluacion.nivel_logro = "Insuficiente"
-    
+    # 6. Guardar todos los cambios en la base de datos
     db.commit()
+    
     return {"mensaje": "Evaluación actualizada correctamente", "nota_final": nota_final}
 
 
@@ -278,6 +308,9 @@ def eliminar_evaluacion_service(db: Session, id_evaluacion: int) -> Dict[str, st
     evaluacion = db.query(Evaluacion).filter(Evaluacion.id_evaluacion == id_evaluacion).first()
     if not evaluacion:
         raise HTTPException(status_code=404, detail="Evaluación no encontrada")
+    
+    # También eliminar los resultados asociados
+    db.query(ResultadoEvaluacion).filter_by(fk_evaluacion=id_evaluacion).delete()
     
     db.delete(evaluacion)
     db.commit()
