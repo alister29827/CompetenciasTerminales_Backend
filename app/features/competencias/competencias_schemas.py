@@ -7,8 +7,8 @@ class CompetenciaBase(BaseModel):
     tipo: str = Field(
         ...,
         max_length=25,
-        pattern="^(Competencia Especifica|Competencia Generica)$",
-        description="Tipo de competencia: 'Competencia Especifica' o 'Competencia Generica'"
+        pattern="^(Específica|Genérica)$",
+        description="Tipo de competencia: 'Específica' o 'Genérica'"
     )
     descripcion: Optional[str] = None
     documento_pdf: Optional[str] = None
