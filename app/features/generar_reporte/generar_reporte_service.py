@@ -21,16 +21,33 @@ def generar_zip_excel_sesiones(ids_sesion: List[int]) -> bytes:
     """
     Genera un archivo ZIP con los reportes Excel de las sesiones indicadas
     """
-    from app.features.generar_reporte.crear_reportes import crear_excel_editable
+    from app.features.generar_reporte.GenerarExel.Cuerpo_Competencia_Generica import crear_plantilla_excel_por_codigo as crear_excel_generica
+    from app.features.generar_reporte.GenerarExel.Cuerpo_Competencia_Especifica import crear_plantilla_excel_por_codigo as crear_excel_especifica
+    import os
 
     zip_buffer = io.BytesIO()
     with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zipf:
         for id_sesion in ids_sesion:
             reporte = obtener_detalle_reporte(id_sesion)
-            excel_buffer = crear_excel_editable(reporte)
             fecha_str = reporte.fecha_reporte.strftime("%Y%m%d")
             filename = f"Evaluaciones_NRC_{reporte.nrc}_{fecha_str}_sesion{id_sesion}.xlsx"
-            zipf.writestr(filename, excel_buffer.getvalue())
+
+            # Determinar el tipo y código de competencia
+            if not reporte.evaluaciones:
+                continue
+            tipo_competencia = reporte.evaluaciones[0].tipo_competencia
+            codigo_competencia = getattr(reporte.evaluaciones[0], 'codigo_competencia', None)
+
+            temp_path = f"temp_{filename}"
+            if tipo_competencia and tipo_competencia.upper() == "GENERICA":
+                crear_excel_generica(temp_path, {}, codigo_competencia)
+            else:
+                crear_excel_especifica(temp_path, {}, codigo_competencia)
+
+            with open(temp_path, "rb") as f:
+                file_bytes = f.read()
+            os.remove(temp_path)
+            zipf.writestr(filename, file_bytes)
     zip_buffer.seek(0)
     return zip_buffer.getvalue()
 from fastapi import HTTPException
@@ -275,6 +292,7 @@ def obtener_detalle_reporte(id_sesion: int) -> dict:
             Alumno.codigo.label('codigo_estudiante'),
             Evaluacion.comentario,
             Competencia.nombre.label('nombre_competencia'),
+            Competencia.codigo.label('codigo_competencia'),
             Competencia.id_competencia,
             Competencia.tipo.label('tipo_competencia'),
             Evaluacion.nota_final_competencia.label('nota'),
@@ -302,6 +320,7 @@ def obtener_detalle_reporte(id_sesion: int) -> dict:
                     codigo_estudiante=evaluacion.codigo_estudiante,
                     comentario=evaluacion.comentario,
                     nombre_competencia=evaluacion.nombre_competencia,
+                    codigo_competencia=getattr(evaluacion, 'codigo_competencia', None),
                     id_competencia=evaluacion.id_competencia,
                     tipo_competencia=evaluacion.tipo_competencia,
                     nota=evaluacion.nota,
