@@ -11,6 +11,7 @@ class EvaluacionClase(BaseModel):
     codigo_estudiante: str
     comentario: str = None
     nombre_competencia: str
+    codigo_competencia: Optional[str] = None
     id_competencia: int
     tipo_competencia: str = None
     nota: float = None
@@ -27,6 +28,7 @@ class EvaluacionReporte(BaseModel):
     codigo_estudiante: str
     comentario: Optional[str] = None
     nombre_competencia: str
+    codigo_competencia: Optional[str] = None
     id_competencia: int
     nota: Optional[float] = None
     nivel_logro: Optional[str] = None
