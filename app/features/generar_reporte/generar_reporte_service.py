@@ -1,55 +1,6 @@
-from fastapi import HTTPException
-from typing import List
+
 import io
 import zipfile
-from app.db.session import SessionLocal
-from app.models.evaluaciones_model import Evaluacion
-from app.models.alumno_model import Alumno
-from app.models.competencias_model import Competencia
-from app.models.clases_model import Clase
-from app.models.curso_model import Curso
-from app.models.inscripcion_model import Inscripcion
-from app.models.usuarios_model import Usuario
-from app.models.generar_reportes_model import SesionEvaluacion, DetalleSesionEvaluacion
-from app.features.generar_reporte.generar_reporte_schemas import (
-    EvaluacionClase,
-    GenerarReporteRequest,
-    ReporteGeneradoResponse
-)
-
-def generar_zip_excel_sesiones(ids_sesion: List[int]) -> bytes:
-    """
-    Genera un archivo ZIP con los reportes Excel de las sesiones indicadas
-    """
-    from app.features.generar_reporte.GenerarExel.Cuerpo_Competencia_Generica import crear_plantilla_excel_por_codigo as crear_excel_generica
-    from app.features.generar_reporte.GenerarExel.Cuerpo_Competencia_Especifica import crear_plantilla_excel_por_codigo as crear_excel_especifica
-    import os
-
-    zip_buffer = io.BytesIO()
-    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zipf:
-        for id_sesion in ids_sesion:
-            reporte = obtener_detalle_reporte(id_sesion)
-            fecha_str = reporte.fecha_reporte.strftime("%Y%m%d")
-            filename = f"Evaluaciones_NRC_{reporte.nrc}_{fecha_str}_sesion{id_sesion}.xlsx"
-
-            # Determinar el tipo y código de competencia
-            if not reporte.evaluaciones:
-                continue
-            tipo_competencia = reporte.evaluaciones[0].tipo_competencia
-            codigo_competencia = getattr(reporte.evaluaciones[0], 'codigo_competencia', None)
-
-            temp_path = f"temp_{filename}"
-            if tipo_competencia and tipo_competencia.upper() == "GENERICA":
-                crear_excel_generica(temp_path, {}, codigo_competencia)
-            else:
-                crear_excel_especifica(temp_path, {}, codigo_competencia)
-
-            with open(temp_path, "rb") as f:
-                file_bytes = f.read()
-            os.remove(temp_path)
-            zipf.writestr(filename, file_bytes)
-    zip_buffer.seek(0)
-    return zip_buffer.getvalue()
 from fastapi import HTTPException
 from app.db.session import SessionLocal
 from app.models.evaluaciones_model import Evaluacion
@@ -340,3 +291,37 @@ def obtener_detalle_reporte(id_sesion: int) -> dict:
     
     finally:
         db.close()
+
+def generar_zip_excel_sesiones(ids_sesion: List[int]) -> bytes:
+    """
+    Genera un archivo ZIP con los reportes Excel de las sesiones indicadas
+    """
+    from app.features.generar_reporte.GenerarExel.Cuerpo_Competencia_Generica import crear_plantilla_excel_por_codigo as crear_excel_generica
+    from app.features.generar_reporte.GenerarExel.Cuerpo_Competencia_Especifica import crear_plantilla_excel_por_codigo as crear_excel_especifica
+    import os
+
+    zip_buffer = io.BytesIO()
+    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zipf:
+        for id_sesion in ids_sesion:
+            reporte = obtener_detalle_reporte(id_sesion)
+            fecha_str = reporte.fecha_reporte.strftime("%Y%m%d")
+            filename = f"Evaluaciones_NRC_{reporte.nrc}_{fecha_str}_sesion{id_sesion}.xlsx"
+
+            # Determinar el tipo y código de competencia
+            if not reporte.evaluaciones:
+                continue
+            tipo_competencia = reporte.evaluaciones[0].tipo_competencia
+            codigo_competencia = getattr(reporte.evaluaciones[0], 'codigo_competencia', None)
+
+            temp_path = f"temp_{filename}"
+            if tipo_competencia and tipo_competencia.upper() == "GENERICA":
+                crear_excel_generica(temp_path, {}, codigo_competencia)
+            else:
+                crear_excel_especifica(temp_path, {}, codigo_competencia)
+
+            with open(temp_path, "rb") as f:
+                file_bytes = f.read()
+            os.remove(temp_path)
+            zipf.writestr(filename, file_bytes)
+    zip_buffer.seek(0)
+    return zip_buffer.getvalue()

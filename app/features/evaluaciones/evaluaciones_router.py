@@ -50,7 +50,11 @@ def calificar_competencia(data: CalificarSimpleRequest = Body(...), db: Session 
         id_competencia=resultado["id_competencia"]
     )
 
-
+# Nuevo endpoint para listar alumnos evaluados en una clase específica
+@evaluaciones_router.get("/evaluados-clase/{id_clase}", response_model=dict)
+def listar_alumnos_evaluados_por_clase(id_clase: int, db: Session = Depends(get_db), current_user: dict = Depends(require_any_auth_dep)):
+    """Lista los alumnos evaluados en una clase, con detalles de evaluación incluyendo código y tipo de competencia y notas por criterio."""
+    return listar_alumnos_evaluados_por_clase_service(db, id_clase)
 
 # Nuevo endpoint para listar docente y alumnos evaluados en una clase específica
 @evaluaciones_router.get("/evaluados-docente-clase/{id_clase}", response_model=dict)
