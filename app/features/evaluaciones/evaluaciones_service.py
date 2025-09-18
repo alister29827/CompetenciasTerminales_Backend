@@ -1,7 +1,11 @@
+
+
 from fastapi import HTTPException
 from datetime import date
 from typing import List, Dict, Any, Optional
 from sqlalchemy.orm import Session
+
+# MODELOS
 from app.models.clases_model import Clase
 from app.models.inscripcion_model import Inscripcion
 from app.models.curso_competencia_model import CursoCompetencia
@@ -10,7 +14,50 @@ from app.models.evaluaciones_model import Evaluacion
 from app.models.alumno_model import Alumno
 from app.models.criterios_desempeno_model import CriterioDesempeno
 from app.models.resultados_evaluacion_model import ResultadoEvaluacion
+from app.models.usuarios_model import Usuario
+
+# SCHEMAS
+from app.features.evaluaciones.evaluaciones_schemas import (
+    DocenteEvaluadorInfo,
+    AlumnoEvaluadoDocenteResponse,
+    EvaluadosDocenteClaseResponse
+)
+
 from app.db.session import SessionLocal
+
+def listar_evaluados_docente_clase_service(db: Session, id_clase: int):
+    """Devuelve el docente evaluador de la clase, los alumnos evaluados, su nota y nivel de logro."""
+    clase = db.query(Clase).filter_by(id_clase=id_clase).first()
+    if not clase:
+        raise HTTPException(status_code=404, detail="Clase no encontrada")
+
+    docente = db.query(Usuario).filter_by(id_usuario=clase.fk_docente).first()
+    if not docente:
+        raise HTTPException(status_code=404, detail="Docente no encontrado")
+
+    docente_info = DocenteEvaluadorInfo(
+        id_docente=docente.id_usuario,
+        nombre_docente=docente.nombre,
+        codigo_docente=docente.codigo_docente
+    )
+
+    evaluaciones = db.query(Evaluacion).filter_by(fk_clase=id_clase, fk_docente_evaluador=docente.id_usuario).all()
+
+    alumnos_evaluados = []
+    for ev in evaluaciones:
+        alumno = db.query(Alumno).filter_by(id_alumno=ev.fk_alumno).first()
+        alumnos_evaluados.append(AlumnoEvaluadoDocenteResponse(
+            id_alumno=alumno.id_alumno if alumno else None,
+            nombre_alumno=alumno.nombres if alumno else None,
+            codigo_alumno=alumno.codigo if alumno else None,
+            nota=ev.nota_final_competencia,
+            nivel_logro=ev.nivel_logro
+        ))
+
+    return EvaluadosDocenteClaseResponse(
+        docente=docente_info,
+        alumnos_evaluados=alumnos_evaluados
+    ).dict()
 
 def crear_evaluaciones_para_alumno(clase_id, alumno_id):
     db = SessionLocal()
@@ -315,3 +362,62 @@ def eliminar_evaluacion_service(db: Session, id_evaluacion: int) -> Dict[str, st
     db.delete(evaluacion)
     db.commit()
     return {"mensaje": "Evaluación eliminada correctamente"}
+def get_alumnos_evaluados_por_codigo_docente(db: Session, codigo_docente: str):
+    """Devuelve los alumnos evaluados por el docente indicado por su código."""
+    from app.features.evaluaciones.evaluaciones_schemas import AlumnoEvaluadoResponse, CompetenciaEvaluacionInfo, CriterioConNota
+    docente = db.query(Usuario).filter_by(codigo_docente=codigo_docente).first()
+    if not docente:
+        raise HTTPException(status_code=404, detail="Docente no encontrado con ese código")
+    id_docente = docente.id_usuario
+    evaluaciones = db.query(Evaluacion).filter_by(fk_docente_evaluador=id_docente).all()
+    alumnos = []
+    for ev in evaluaciones:
+        alumno = db.query(Alumno).filter_by(id_alumno=ev.fk_alumno).first()
+        competencia = db.query(Competencia).filter_by(id_competencia=ev.fk_competencia).first()
+        criterios = db.query(CriterioDesempeno).filter_by(fk_competencia=ev.fk_competencia).all()
+        resultados_criterios = db.query(ResultadoEvaluacion).filter_by(fk_evaluacion=ev.id_evaluacion).all()
+
+        competencia_info = CompetenciaEvaluacionInfo(
+            id_competencia=competencia.id_competencia if competencia else None,
+            codigo=competencia.codigo if competencia else None,
+            nombre=competencia.nombre if competencia else None,
+            tipo=competencia.tipo if competencia else None
+        )
+
+        criterios_detallados = []
+        criterios_nombres = []
+        for criterio in criterios:
+            criterios_nombres.append(criterio.nombre)
+            resultado = next((r for r in resultados_criterios if r.fk_criterio == criterio.id_criterio), None)
+            puntuacion = resultado.puntuacion if resultado else None
+            nivel = "Sin evaluar"
+            if puntuacion is not None:
+                if puntuacion >= 18:
+                    nivel = "Logro destacado"
+                elif 13 <= puntuacion <= 17:
+                    nivel = "Logro esperado"
+                elif 8 <= puntuacion <= 12:
+                    nivel = "En proceso"
+                else:
+                    nivel = "En inicio"
+            criterios_detallados.append(CriterioConNota(
+                id_criterio=criterio.id_criterio,
+                nombre=criterio.nombre,
+                puntuacion=puntuacion,
+                nivel=nivel,
+                comentario=None
+            ))
+
+        alumnos.append(AlumnoEvaluadoResponse(
+            id_alumno=alumno.id_alumno if alumno else None,
+            nombre_alumno=alumno.nombres if alumno else None,
+            codigo_alumno=alumno.codigo if alumno else None,
+            estado=alumno.estado if alumno else None,
+            competencia=competencia_info,
+            criterios=criterios_nombres,
+            criterios_detallados=criterios_detallados,
+            nota=ev.nota_final_competencia,
+            nivel_logro=ev.nivel_logro,
+            comentario=ev.comentario
+        ))
+    return alumnos

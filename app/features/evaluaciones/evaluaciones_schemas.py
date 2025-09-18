@@ -48,6 +48,20 @@ class EvaluacionResponse(BaseModel):
     codigo_competencia: str
     tipo: str
 
-class EvaluacionesListResponse(BaseModel):
-    success: bool
-    data: List[EvaluacionResponse]
+
+# --- Esquema para respuesta de docente y alumnos evaluados en clase ---
+class DocenteEvaluadorInfo(BaseModel):
+    id_docente: int
+    nombre_docente: str
+    codigo_docente: Optional[str]
+
+class AlumnoEvaluadoDocenteResponse(BaseModel):
+    id_alumno: int
+    nombre_alumno: Optional[str]
+    codigo_alumno: Optional[str]
+    nota: Optional[float]
+    nivel_logro: Optional[str]
+
+class EvaluadosDocenteClaseResponse(BaseModel):
+    docente: DocenteEvaluadorInfo
+    alumnos_evaluados: List[AlumnoEvaluadoDocenteResponse]
