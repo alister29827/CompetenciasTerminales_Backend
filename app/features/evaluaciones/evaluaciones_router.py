@@ -1,4 +1,3 @@
-
 from fastapi.responses import JSONResponse
 from typing import List, Optional
 from datetime import date
@@ -49,6 +48,53 @@ def calificar_competencia(data: CalificarSimpleRequest = Body(...), db: Session 
         id_alumno=resultado["id_alumno"],
         id_competencia=resultado["id_competencia"]
     )
+
+
+    # Nuevo endpoint para obtener todos los alumnos de una clase
+@evaluaciones_router.get("/alumnos-clase/{id_clase}", response_model=List[dict])
+def obtener_alumnos_de_clase(id_clase: int, db: Session = Depends(get_db)):
+    """
+    Devuelve la lista de todos los alumnos de una clase específica.
+    """
+    from app.features.evaluaciones.evaluaciones_service import obtener_alumnos_de_clase_service
+    return obtener_alumnos_de_clase_service(db, id_clase)
+
+# Nuevo endpoint para calificar múltiples evaluaciones en una sola llamada
+@evaluaciones_router.post("/calificar-multiple", response_model=List[CalificarSimpleResponse])
+def calificar_competencia_multiple(
+    data: List[CalificarSimpleRequest] = Body(...), 
+    db: Session = Depends(get_db)
+):
+    """
+    Registra múltiples evaluaciones de alumnos en competencias, con notas por criterio.
+    Si algún alumno no tiene nota, se guarda igualmente pero con nota None.
+    """
+    respuestas = []
+    for item in data:
+        # Si no hay nota, se guarda igual pero con nota None
+        if not item.notas or all(n is None for n in item.notas):
+            resultado = calificar_competencia_service(db, item)
+            # Se guarda sin nota, no se lanza error
+        else:
+            resultado = calificar_competencia_service(db, item)
+            if resultado.get("error"):
+                # Se guarda el error pero no detiene el proceso
+                respuestas.append(CalificarSimpleResponse(
+                    id_evaluacion=None,
+                    id_clase=item.id_clase,
+                    id_alumno=item.id_alumno,
+                    id_competencia=item.id_competencia
+                ))
+                continue
+
+        respuestas.append(CalificarSimpleResponse(
+            id_evaluacion=resultado.get("id_evaluacion"),
+            id_clase=resultado.get("id_clase", item.id_clase),
+            id_alumno=resultado.get("id_alumno", item.id_alumno),
+            id_competencia=resultado.get("id_competencia", item.id_competencia)
+        ))
+
+    return respuestas
 
 # Nuevo endpoint para listar alumnos evaluados en una clase específica
 @evaluaciones_router.get("/evaluados-clase/{id_clase}", response_model=dict)

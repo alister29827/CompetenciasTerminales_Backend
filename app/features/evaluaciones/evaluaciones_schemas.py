@@ -65,3 +65,11 @@ class AlumnoEvaluadoDocenteResponse(BaseModel):
 class EvaluadosDocenteClaseResponse(BaseModel):
     docente: DocenteEvaluadorInfo
     alumnos_evaluados: List[AlumnoEvaluadoDocenteResponse]
+
+# --- Modificación solicitada: incluir campo nota en la respuesta de calificación ---
+class CalificarSimpleResponse(BaseModel):
+    id_evaluacion: int
+    id_clase: int
+    id_alumno: int
+    id_competencia: int
+    nota: Optional[float] = None  

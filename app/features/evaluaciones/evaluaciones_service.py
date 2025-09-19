@@ -421,3 +421,22 @@ def get_alumnos_evaluados_por_codigo_docente(db: Session, codigo_docente: str):
             comentario=ev.comentario
         ))
     return alumnos
+
+
+# --- Servicio para obtener todos los alumnos inscritos en una clase ---
+def obtener_alumnos_de_clase_service(db: Session, id_clase: int):
+    """
+    Devuelve la lista de todos los alumnos inscritos en una clase específica.
+    """
+    inscripciones = db.query(Inscripcion).filter_by(fk_clase=id_clase).all()
+    alumnos = []
+    for insc in inscripciones:
+        alumno = db.query(Alumno).filter_by(id_alumno=insc.fk_alumno).first()
+        if alumno:
+            alumnos.append({
+                "id_alumno": alumno.id_alumno,
+                "nombre_alumno": alumno.nombres,
+                "codigo_alumno": alumno.codigo,
+                "estado": alumno.estado
+            })
+    return alumnos
